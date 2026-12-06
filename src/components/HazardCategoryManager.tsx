@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { FURROW_HAZARD_PALETTE } from '../lib/hazardCategories';
+import { SIGNAL_HAZARD_PALETTE } from '../lib/hazardCategories';
 import type { HazardCategory } from '../types/hse';
 
 interface HazardCategoryManagerProps {
@@ -37,15 +37,15 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
 }) => {
   const [draft, setDraft] = useState<HazardCategory[]>(categories);
   const [newName, setNewName] = useState('');
-  const [newColor, setNewColor] = useState(FURROW_HAZARD_PALETTE[0]);
+  const [newColor, setNewColor] = useState(SIGNAL_HAZARD_PALETTE[0]);
 
   useEffect(() => {
     if (isOpen) {
       setDraft(categories.map((c) => ({ ...c })));
       setNewName('');
       setNewColor(
-        FURROW_HAZARD_PALETTE.find((color) => !categories.some((c) => c.color === color)) ||
-          FURROW_HAZARD_PALETTE[0]
+        SIGNAL_HAZARD_PALETTE.find((color) => !categories.some((c) => c.color === color)) ||
+          SIGNAL_HAZARD_PALETTE[0]
       );
     }
   }, [isOpen, categories]);
@@ -117,28 +117,28 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#28221B]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
       role="dialog"
       aria-modal="true"
       aria-labelledby="hazard-manager-title"
     >
-      <div className="bg-paper-2 rounded-[14px] shadow-[var(--shadow-float)] border border-[#DDD5C2] max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-5 border-b border-[#EDE6D6] flex items-center justify-between shrink-0">
+      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0">
           <div>
             <h3
               id="hazard-manager-title"
-              className="font-display text-base font-semibold text-[#28221B]"
+              className="text-base font-semibold text-ink"
             >
               Kelola Kategori Bahaya
             </h3>
-            <p className="text-xs text-[#6E665C] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Kategori dipakai memetakan temuan CAPA pada diagram donat beranda
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-md text-[#6E665C] hover:text-[#28221B] hover:bg-[#EDE6D6] transition cursor-pointer shrink-0"
+            className="p-2 rounded-md text-muted hover:text-ink hover:bg-paper-3 transition cursor-pointer shrink-0"
             aria-label="Tutup kelola kategori"
           >
             <X className="w-4 h-4" />
@@ -151,11 +151,11 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
             return (
               <div
                 key={category.id}
-                className="flex flex-col gap-2 rounded-[10px] border border-[#DDD5C2] bg-[#F6F1E7] px-3.5 py-3"
+                className="flex flex-col gap-2 rounded-xl border border-rule bg-paper px-3.5 py-3"
               >
                 <div className="flex items-center gap-2.5">
                   <span
-                    className="w-4 h-4 rounded-md shrink-0 border border-[#28221B]/10"
+                    className="w-4 h-4 rounded-md shrink-0 border border-ink/10"
                     style={{ backgroundColor: category.color }}
                     aria-hidden="true"
                   />
@@ -165,12 +165,12 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
                     maxLength={80}
                     onChange={(e) => handleRename(category.id, e.target.value)}
                     aria-label={`Nama kategori ${category.label}`}
-                    className="flex-1 min-w-0 bg-paper-2 border border-[#DDD5C2] rounded-md px-2.5 py-1.5 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E]"
+                    className="flex-1 min-w-0 bg-paper-2 border border-rule rounded-md px-2.5 py-1.5 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={() => handleDelete(category.id)}
-                    className="p-2 rounded-md text-[#6E665C] hover:text-[#9E2B1E] hover:bg-[#F7E4D9] transition cursor-pointer shrink-0"
+                    className="p-2 rounded-md text-muted hover:text-danger hover:bg-danger-soft transition cursor-pointer shrink-0"
                     aria-label={`Hapus kategori ${category.label}`}
                     title="Hapus kategori"
                   >
@@ -178,7 +178,7 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5 pl-6 flex-wrap">
-                  {FURROW_HAZARD_PALETTE.map((color) => (
+                  {SIGNAL_HAZARD_PALETTE.map((color) => (
                     <button
                       key={color}
                       type="button"
@@ -187,13 +187,13 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
                       aria-pressed={category.color === color}
                       className={`w-6 h-6 rounded-md border transition cursor-pointer ${
                         category.color === color
-                          ? 'ring-2 ring-[#28221B] ring-offset-2 ring-offset-[#F6F1E7]'
-                          : 'border-[#28221B]/10 hover:scale-110'
+                          ? 'ring-2 ring-ink ring-offset-2 ring-offset-paper'
+                          : 'border-ink/10 hover:scale-110'
                       }`}
                       style={{ backgroundColor: color }}
                     />
                   ))}
-                  <span className="text-[11px] text-[#6E665C] ml-1 tabular-nums">
+                  <span className="text-xs text-muted ml-1 tabular-nums">
                     {used > 0 ? `${used} temuan memakai kategori ini` : 'Belum dipakai temuan'}
                   </span>
                 </div>
@@ -201,8 +201,8 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
             );
           })}
 
-          <div className="rounded-[10px] border border-dashed border-[#C9BFA9] px-3.5 py-3 space-y-2.5">
-            <p className="text-xs font-medium text-[#28221B]">Tambah kategori baru</p>
+          <div className="rounded-xl border border-dashed border-rule-strong px-3.5 py-3 space-y-2.5">
+            <p className="text-xs font-medium text-ink">Tambah kategori baru</p>
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -217,19 +217,19 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
                 }}
                 placeholder="Contoh: Pekerjaan di Atas Air"
                 aria-label="Nama kategori baru"
-                className="flex-1 min-w-0 bg-paper-2 border border-[#DDD5C2] rounded-md px-3 py-2 text-xs text-[#28221B] placeholder:text-[#8A8172] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E]"
+                className="flex-1 min-w-0 bg-paper-2 border border-rule rounded-md px-3 py-2 text-xs text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               />
               <button
                 type="button"
                 onClick={handleAdd}
-                className="inline-flex items-center gap-1.5 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-3.5 py-2 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-3.5 py-2 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah</span>
               </button>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {FURROW_HAZARD_PALETTE.map((color) => (
+              {SIGNAL_HAZARD_PALETTE.map((color) => (
                 <button
                   key={color}
                   type="button"
@@ -238,8 +238,8 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
                   aria-pressed={newColor === color}
                   className={`w-6 h-6 rounded-md border transition cursor-pointer ${
                     newColor === color
-                      ? 'ring-2 ring-[#28221B] ring-offset-2 ring-offset-paper-2'
-                      : 'border-[#28221B]/10 hover:scale-110'
+                      ? 'ring-2 ring-ink ring-offset-2 ring-offset-paper-2'
+                      : 'border-ink/10 hover:scale-110'
                   }`}
                   style={{ backgroundColor: color }}
                 />
@@ -247,25 +247,25 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
             </div>
           </div>
 
-          <p className="text-[11px] text-[#6E665C] leading-relaxed">
+          <p className="text-xs text-muted leading-relaxed">
             Temuan CAPA yang kategorinya tidak cocok dengan daftar ini otomatis masuk
             &ldquo;Lainnya&rdquo; pada diagram. Mengubah nama kategori tidak mengubah isi
             temuan yang sudah tercatat.
           </p>
         </div>
 
-        <div className="px-6 py-4 border-t border-[#EDE6D6] flex items-center justify-end gap-2.5 shrink-0">
+        <div className="px-6 py-4 border-t border-paper-3 flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-md text-xs font-medium text-[#453E36] bg-paper-2 hover:bg-[#EDE6D6] border border-[#DDD5C2] transition cursor-pointer"
+            className="px-4 py-2 rounded-md text-xs font-medium text-ink-2 bg-paper-2 hover:bg-paper-3 border border-rule transition cursor-pointer"
           >
             Batal
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="px-4 py-2 rounded-md text-xs font-medium bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] transition cursor-pointer"
+            className="px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent-hover text-white transition cursor-pointer"
           >
             Simpan Kategori
           </button>
