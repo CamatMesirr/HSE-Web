@@ -953,12 +953,12 @@ export default function App() {
         : 'Firestore + Sheets';
 
   const sheetsIndicatorColor = !googleSheetsApiUrl
-    ? 'text-[#2F7A4A]'
+    ? 'text-green'
     : cloudSyncState === 'syncing'
-      ? 'text-[#B07A1A]'
+      ? 'text-warn'
       : cloudSyncState === 'error'
-        ? 'text-[#9E2B1E]'
-        : 'text-[#2F7A4A]';
+        ? 'text-danger'
+        : 'text-green';
 
   const periodDisplayLabel =
     periodMode === 'YEARLY' ? `Tahun ${currentYear}` : formatMonthLabel(currentPeriod);
@@ -984,20 +984,20 @@ export default function App() {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="pointer-events-auto bg-[#28221B] text-[#FDFBF6] px-4 py-3 rounded-[10px] shadow-[var(--shadow-float)] flex items-center gap-3 text-xs leading-relaxed"
+            className="pointer-events-auto bg-ink text-paper-2 px-4 py-3 rounded-xl shadow-[var(--shadow-float)] flex items-center gap-3 text-xs leading-relaxed"
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-[#8FBF9A] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-green-light shrink-0" />
             ) : toast.type === 'error' ? (
-              <Info className="w-4 h-4 text-[#D99A86] shrink-0" />
+              <Info className="w-4 h-4 text-danger-light shrink-0" />
             ) : (
-              <Info className="w-4 h-4 text-[#E9B47A] shrink-0" />
+              <Info className="w-4 h-4 text-warn-light shrink-0" />
             )}
             <span className="flex-1">{toast.message}</span>
             <button
               type="button"
               onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-              className="text-[#A39A89] hover:text-[#FDFBF6] p-1 rounded-md cursor-pointer"
+              className="text-rule-strong hover:text-paper-2 p-1 rounded-md cursor-pointer"
               aria-label="Tutup notifikasi"
             >
               <X className="w-3.5 h-3.5" />
@@ -1008,16 +1008,14 @@ export default function App() {
 
       {/* Loading Screen while checking Firebase Auth / Seeding Firestore */}
       {!isGuest && (!authReady || (user && !workspaceReady)) ? (
-        <div className="min-h-screen bg-[#F6F1E7] flex flex-col items-center justify-center p-6">
-          <div className="bg-paper-2 rounded-[14px] border border-[#DDD5C2] px-8 py-7 shadow-[var(--shadow-soft)] flex flex-col items-center gap-4 max-w-sm w-full text-center">
-            <div className="w-12 h-12 rounded-[10px] bg-[#FBE3C8] text-[#7A4A12] flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
+        <div className="min-h-screen bg-paper flex flex-col items-center justify-center p-6">
+          <div className="bg-paper-2 rounded-xl border border-rule px-8 py-7 flex flex-col items-center gap-4 max-w-sm w-full text-center">
+            <Loader2 className="w-6 h-6 animate-spin text-accent-deep" />
             <div>
-              <h2 className="font-display text-base font-semibold text-[#28221B]">
+              <h2 className="text-base font-semibold text-ink">
                 {!authReady ? 'Memeriksa Sesi Akun...' : 'Menyiapkan Ruang Kerja HSE...'}
               </h2>
-              <p className="text-xs text-[#6E665C] mt-1">
+              <p className="text-xs text-muted mt-1">
                 {!authReady
                   ? 'Menghubungkan dengan sistem autentikasi HSE PT. DMT'
                   : 'Menyinkronkan data CAPA, APAR & Dossier Karyawan dari Cloud Firestore'}
@@ -1028,33 +1026,31 @@ export default function App() {
       ) : !user && !isGuest ? (
         <AuthLanding onEnterGuestMode={handleEnterGuestMode} onNotify={showToast} />
       ) : (
-        <div className="min-h-screen flex bg-[#F6F1E7]">
+        <div className="min-h-screen flex bg-paper">
           {/* Mobile Sidebar Backdrop */}
           {mobileSidebarOpen && (
             <div
               onClick={() => setMobileSidebarOpen(false)}
-              className="fixed inset-0 z-40 bg-[#28221B]/40 backdrop-blur-[1px] lg:hidden"
+              className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
             />
           )}
 
           {/* Google Workspace-Style Navigation Drawer */}
           <aside
             aria-label="Navigasi HSE Workspace"
-            className={`fixed inset-y-0 left-0 z-40 w-[272px] bg-[#F6F1E7] lg:bg-paper-3 border-r border-[#DDD5C2] flex flex-col transform transition-transform duration-200 ease-out ${
+            className={`fixed inset-y-0 left-0 z-40 w-[272px] bg-paper lg:bg-paper-3 border-r border-rule flex flex-col transform transition-transform duration-200 ease-out ${
               mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
             } ${sidebarCollapsed ? 'lg:-translate-x-full' : 'lg:translate-x-0'}`}
           >
             {/* Brand Header */}
             <div className="px-5 py-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-[10px] bg-[#DF7A2E] text-[#28221B] flex items-center justify-center shrink-0">
-                  <HardHat className="w-4 h-4" />
-                </div>
+                <HardHat className="w-4 h-4 text-ink shrink-0" />
                 <div className="min-w-0">
-                  <span className="font-display text-[15px] font-semibold text-[#28221B] block truncate">
+                  <span className="text-[15px] font-semibold text-ink block truncate">
                     HSE Workspace
                   </span>
-                  <span className="text-[11px] text-[#6E665C] block truncate">
+                  <span className="text-xs text-muted block truncate">
                     PT. Daya Mulia Turangga
                   </span>
                 </div>
@@ -1063,7 +1059,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={toggleSidebarCollapsed}
-                  className="hidden lg:block text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] p-1.5 rounded-md cursor-pointer"
+                  className="hidden lg:block text-muted hover:text-ink hover:bg-rule p-1.5 rounded-md cursor-pointer"
                   aria-label="Sembunyikan sidebar"
                   aria-expanded={!sidebarCollapsed}
                   title="Sembunyikan sidebar"
@@ -1073,7 +1069,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(false)}
-                  className="lg:hidden text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] p-1.5 rounded-md cursor-pointer"
+                  className="lg:hidden text-muted hover:text-ink hover:bg-rule p-1.5 rounded-md cursor-pointer"
                   aria-label="Tutup Menu"
                 >
                   <X className="w-4 h-4" />
@@ -1090,9 +1086,9 @@ export default function App() {
                     setReportModalOpen(true);
                     setMobileSidebarOpen(false);
                   }}
-                  className="inline-flex items-center gap-3 bg-paper-2 hover:bg-[#F6F1E7] active:bg-[#FBE3C8] text-[#28221B] border border-[#DDD5C2] pl-4 pr-5 py-3 rounded-[10px] text-sm font-medium shadow-[var(--shadow-fab)] hover:shadow-[var(--shadow-float)] transition cursor-pointer"
+                  className="inline-flex items-center gap-3 bg-paper-2 hover:bg-paper active:bg-accent-soft text-ink border border-rule pl-4 pr-5 py-3 rounded-xl text-sm font-medium transition cursor-pointer"
                 >
-                  <Plus className="w-5 h-5 text-[#7A4A12] shrink-0" strokeWidth={2.5} />
+                  <Plus className="w-5 h-5 text-accent-deep shrink-0" strokeWidth={2.5} />
                   <span>Catat Temuan</span>
                 </button>
               </div>
@@ -1113,8 +1109,8 @@ export default function App() {
                       meta: openCapaCount > 0 ? `${openCapaCount} Open` : String(capaItems.length),
                       metaClass:
                         openCapaCount > 0
-                          ? 'text-[#B07A1A] font-semibold'
-                          : 'text-[#6E665C] font-medium',
+                          ? 'text-warn font-semibold'
+                          : 'text-muted font-medium',
                     },
                     {
                       key: 'APAR',
@@ -1126,8 +1122,8 @@ export default function App() {
                           : String(aparItems.length),
                       metaClass:
                         aparAttentionCount > 0
-                          ? 'text-[#9E2B1E] font-semibold'
-                          : 'text-[#2F7A4A] font-medium',
+                          ? 'text-danger font-semibold'
+                          : 'text-green font-medium',
                     },
                     {
                       key: 'DOCS',
@@ -1139,15 +1135,15 @@ export default function App() {
                           : String(k3Docs.length),
                       metaClass:
                         k3DocsAttentionCount > 0
-                          ? 'text-[#B07A1A] font-semibold'
-                          : 'text-[#6E665C] font-medium',
+                          ? 'text-warn font-semibold'
+                          : 'text-muted font-medium',
                     },
                     {
                       key: 'EMPLOYEES',
                       label: 'Karyawan & SIO',
                       icon: Users,
                       meta: String(employeesData.length),
-                      metaClass: 'text-[#6E665C] font-medium',
+                      metaClass: 'text-muted font-medium',
                     },
                   ] as const
                 ).map((item) => {
@@ -1160,20 +1156,20 @@ export default function App() {
                       onClick={() => handleSelectModule(item.key)}
                       className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-md text-[13px] transition cursor-pointer ${
                         active
-                          ? 'bg-[#DF7A2E] text-[#28221B] font-semibold'
-                          : 'text-[#453E36] hover:bg-[#EDE6D6] font-medium'
+                          ? 'bg-accent text-white font-semibold'
+                          : 'text-ink-2 hover:bg-paper-3 font-medium'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
                         <Icon
                           className={`w-[18px] h-[18px] shrink-0 ${
-                            active ? 'text-[#28221B]' : 'text-[#6E665C]'
+                            active ? 'text-white' : 'text-muted'
                           }`}
                         />
                         <span className="truncate">{item.label}</span>
                       </span>
                       {'meta' in item && (
-                        <span className={`text-[11px] tabular-nums shrink-0 ${item.metaClass}`}>
+                        <span className={`text-xs tabular-nums shrink-0 ${active ? 'text-white/80 font-medium' : item.metaClass}`}>
                           {item.meta}
                         </span>
                       )}
@@ -1197,17 +1193,17 @@ export default function App() {
 
               {/* Secondary Quick Actions (Hidden in Read-Only Guest Mode) */}
               {!isReadOnly && (
-                <div className="pt-4 border-t border-[#DDD5C2] space-y-1">
-                  <p className="px-3 text-[11px] font-medium text-[#6E665C] mb-1">Aksi Cepat</p>
+                <div className="pt-4 border-t border-rule space-y-1">
+                  <p className="px-3 text-xs font-medium text-muted mb-1">Aksi Cepat</p>
                   <button
                     type="button"
                     onClick={() => {
                       setReportModalOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-[#453E36] hover:bg-[#EDE6D6] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <Camera className="w-4 h-4 text-[#B07A1A] shrink-0" />
+                    <Camera className="w-4 h-4 text-warn shrink-0" />
                     <span>Inspeksi + Foto Bukti</span>
                   </button>
                   <button
@@ -1216,9 +1212,9 @@ export default function App() {
                       setAparFormOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-[#453E36] hover:bg-[#EDE6D6] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <Flame className="w-4 h-4 text-[#9E2B1E] shrink-0" />
+                    <Flame className="w-4 h-4 text-danger shrink-0" />
                     <span>Tambah Unit APAR</span>
                   </button>
                   <button
@@ -1227,9 +1223,9 @@ export default function App() {
                       setK3DocFormOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-[#453E36] hover:bg-[#EDE6D6] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <FilePlus2 className="w-4 h-4 text-[#7A4A12] shrink-0" />
+                    <FilePlus2 className="w-4 h-4 text-accent-deep shrink-0" />
                     <span>Tambah Dokumen K3</span>
                   </button>
                   <button
@@ -1238,9 +1234,9 @@ export default function App() {
                       setEmployeeFormOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-[#453E36] hover:bg-[#EDE6D6] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <UserPlus className="w-4 h-4 text-[#2F7A4A] shrink-0" />
+                    <UserPlus className="w-4 h-4 text-green shrink-0" />
                     <span>Tambah Karyawan &amp; SIO</span>
                   </button>
                   <button
@@ -1249,13 +1245,13 @@ export default function App() {
                       setCloudSettingsOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center justify-between gap-2 px-4 py-2 rounded-md text-xs font-medium text-[#453E36] hover:bg-[#EDE6D6] transition cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
                     <span className="flex items-center gap-3 min-w-0">
-                      <Cloud className="w-4 h-4 text-[#7A4A12] shrink-0" />
+                      <Cloud className="w-4 h-4 text-accent-deep shrink-0" />
                       <span className="truncate">Ekspor Google Sheets</span>
                     </span>
-                    <span className={`text-[10px] font-semibold shrink-0 ${sheetsIndicatorColor}`}>
+                    <span className={`text-xs font-semibold shrink-0 ${sheetsIndicatorColor}`}>
                       {googleSheetsApiUrl ? 'Aktif' : 'Opsional'}
                     </span>
                   </button>
@@ -1264,7 +1260,7 @@ export default function App() {
             </div>
 
             {/* Account / Guest Profile Footer */}
-            <div className="p-3.5 border-t border-[#DDD5C2] bg-paper-2 shrink-0 space-y-2.5">
+            <div className="p-3.5 border-t border-rule bg-paper-2 shrink-0 space-y-2.5">
               <div className="flex items-center gap-2.5">
                 {user?.photoURL && !avatarLoadError ? (
                   <img
@@ -1272,31 +1268,31 @@ export default function App() {
                     alt={accountDisplayName}
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarLoadError(true)}
-                    className="w-9 h-9 rounded-md object-cover border border-[#DDD5C2] shrink-0"
+                    className="w-9 h-9 rounded-md object-cover border border-rule shrink-0"
                   />
                 ) : (
                   <div
-                    className={`w-9 h-9 rounded-md font-display text-xs font-semibold flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-md text-xs font-semibold flex items-center justify-center shrink-0 ${
                       isGuest
-                        ? 'bg-[#EDE6D6] text-[#6E665C]'
-                        : 'bg-[#FBE3C8] text-[#7A4A12]'
+                        ? 'bg-paper-3 text-muted'
+                        : 'bg-accent-soft text-accent-deep'
                     }`}
                   >
                     {accountInitials}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#28221B] truncate">
+                  <p className="text-xs font-semibold text-ink truncate">
                     {accountDisplayName}
                   </p>
-                  <p className="text-[11px] text-[#6E665C] truncate">{accountSubtitle}</p>
+                  <p className="text-xs text-muted truncate">{accountSubtitle}</p>
                 </div>
                 {isGuest ? (
                   <button
                     type="button"
                     onClick={handleExitGuestMode}
                     title="Masuk dengan akun HSE"
-                    className="p-2 rounded-md text-[#7A4A12] hover:bg-[#FBE3C8] transition cursor-pointer shrink-0"
+                    className="p-2 rounded-md text-accent-deep hover:bg-accent-soft transition cursor-pointer shrink-0"
                     aria-label="Masuk Akun"
                   >
                     <LogIn className="w-4 h-4" />
@@ -1306,14 +1302,14 @@ export default function App() {
                     type="button"
                     onClick={handleLogout}
                     title="Keluar dari akun"
-                    className="p-2 rounded-md text-[#6E665C] hover:text-[#9E2B1E] hover:bg-[#F7E4D9] transition cursor-pointer shrink-0"
+                    className="p-2 rounded-md text-muted hover:text-danger hover:bg-danger-soft transition cursor-pointer shrink-0"
                     aria-label="Keluar"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-[#6E665C] px-1 pt-2 border-t border-[#EDE6D6]">
+              <p className="text-xs text-muted px-1 pt-2 border-t border-paper-3">
                 SMK3 PP 50/2012 — ISO 45001
               </p>
             </div>
@@ -1326,13 +1322,13 @@ export default function App() {
             }`}
           >
             {/* Minimal Sticky Google Top App Bar */}
-            <header className="sticky top-0 z-30 bg-[#F6F1E7]/92 backdrop-blur-md border-b border-[#DDD5C2]">
+            <header className="sticky top-0 z-30 bg-paper border-b border-rule">
               <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
                     onClick={() => setMobileSidebarOpen(true)}
-                    className="lg:hidden p-2 rounded-md text-[#6E665C] hover:bg-[#DDD5C2] cursor-pointer shrink-0"
+                    className="lg:hidden p-2 rounded-md text-muted hover:bg-rule cursor-pointer shrink-0"
                     aria-label="Buka Menu Sidebar"
                   >
                     <Menu className="w-5 h-5" />
@@ -1341,7 +1337,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={toggleSidebarCollapsed}
-                      className="hidden lg:block p-2 rounded-md text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] cursor-pointer shrink-0"
+                      className="hidden lg:block p-2 rounded-md text-muted hover:text-ink hover:bg-rule cursor-pointer shrink-0"
                       aria-label="Tampilkan sidebar"
                       aria-expanded={!sidebarCollapsed}
                       title="Tampilkan sidebar"
@@ -1351,10 +1347,10 @@ export default function App() {
                   )}
 
                   <div className="min-w-0">
-                    <h1 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#28221B] truncate">
+                    <h1 className="text-base sm:text-lg font-semibold tracking-tight text-ink truncate">
                       HSE Departemen PT. DMT
                     </h1>
-                    <p className="hidden sm:block text-[11px] text-[#6E665C] truncate">
+                    <p className="hidden sm:block text-xs text-muted truncate">
                       {zoneLabels[currentZone]} —{' '}
                       {periodMode === 'YEARLY'
                         ? `Rekap Tahun ${currentYear}`
@@ -1366,14 +1362,14 @@ export default function App() {
                 <div className="flex items-center gap-2 shrink-0">
                   {isGuest ? (
                     <>
-                      <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#6E665C] px-2">
-                        <Eye className="w-3.5 h-3.5 text-[#6E665C]" />
+                      <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-muted px-2">
+                        <Eye className="w-3.5 h-3.5 text-muted" />
                         <span>Mode Tamu — Hanya Lihat</span>
                       </span>
                       <button
                         type="button"
                         onClick={handleExitGuestMode}
-                        className="inline-flex items-center gap-1.5 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-4 py-1.5 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-1.5 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap"
                       >
                         <LogIn className="w-3.5 h-3.5" />
                         <span>Masuk Akun</span>
@@ -1384,7 +1380,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setCloudSettingsOpen(true)}
-                        className="inline-flex items-center gap-2 bg-paper-2 hover:bg-[#EDE6D6] border border-[#DDD5C2] px-3.5 py-1.5 rounded-md text-xs font-medium text-[#453E36] transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 border border-rule px-3.5 py-1.5 rounded-md text-xs font-medium text-ink-2 transition cursor-pointer whitespace-nowrap"
                       >
                         <Database className={`w-3.5 h-3.5 ${sheetsIndicatorColor}`} />
                         <span className="hidden sm:inline">{sheetsStatusLabel}</span>
@@ -1394,7 +1390,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="inline-flex items-center gap-1.5 bg-paper-2 hover:bg-[#F7E4D9] hover:text-[#8F2418] hover:border-[#E8B8A0] border border-[#DDD5C2] px-3.5 py-1.5 rounded-md text-xs font-medium text-[#6E665C] transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 bg-paper-2 hover:bg-danger-soft hover:text-danger-deep hover:border-danger-soft border border-rule px-3.5 py-1.5 rounded-md text-xs font-medium text-muted transition cursor-pointer whitespace-nowrap"
                         title="Keluar dari akun"
                       >
                         <LogOut className="w-3.5 h-3.5" />
@@ -1410,22 +1406,22 @@ export default function App() {
             <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-7 w-full flex-1">
               {/* Context Summary & Reset Action */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#6E665C]">
+                <p className="text-xs text-muted">
                   Menampilkan data K3 untuk{' '}
-                  <strong className="font-medium text-[#28221B]">{zoneLabels[currentZone]}</strong>{' '}
+                  <strong className="font-medium text-ink">{zoneLabels[currentZone]}</strong>{' '}
                   —{' '}
                   {periodMode === 'YEARLY' ? (
-                    <strong className="font-medium text-[#28221B]">
+                    <strong className="font-medium text-ink">
                       Tahun {currentYear} (Rekap Tahunan)
                     </strong>
                   ) : (
-                    <strong className="font-medium text-[#28221B]">
+                    <strong className="font-medium text-ink">
                       {formatMonthLabel(currentPeriod)}
                     </strong>
                   )}
                 </p>
                 {isReadOnly ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-[#6E665C]">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted">
                     <Eye className="w-3.5 h-3.5" />
                     <span>Mode Tamu — hanya lihat</span>
                   </span>
@@ -1434,7 +1430,7 @@ export default function App() {
                     type="button"
                     onClick={handleClearWorkspace}
                     disabled={isResetting}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E665C] hover:text-[#9E2B1E] transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-danger transition cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     <RotateCcw className={`w-3.5 h-3.5 ${isResetting ? 'animate-spin' : ''}`} />
                     <span>{isResetting ? 'Menghapus...' : 'Kosongkan semua data'}</span>
@@ -1495,22 +1491,20 @@ export default function App() {
                   className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
                 >
                   {/* KPI 1: Safe Man-Hours */}
-                  <div className="bg-paper-2 rounded-[14px] p-5 sm:p-6 border border-[#DDD5C2] hover:border-[#DDD5C2] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#6E665C]">
+                      <span className="text-xs font-medium text-muted">
                         Safe Man-Hours Proyek
                       </span>
-                      <div className="w-8 h-8 rounded-md bg-[#FBE3C8] text-[#7A4A12] flex items-center justify-center shrink-0">
-                        <Clock className="w-4 h-4" />
-                      </div>
+                      <Clock className="w-4 h-4 text-accent-deep shrink-0" />
                     </div>
                     <div className="my-3.5">
                       {realStats.manhours.manhours === null ? (
                         <>
-                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
                             Belum diisi
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1">
+                          <p className="text-xs text-muted mt-1">
                             Isi man-hours bulanan per zona agar angka ini terhitung dari data
                             nyata.
                           </p>
@@ -1518,7 +1512,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => setManHoursOpen(true)}
-                              className="mt-2 text-xs font-medium text-[#7A4A12] hover:underline cursor-pointer"
+                              className="mt-2 text-xs font-medium text-accent-deep hover:underline cursor-pointer"
                             >
                               Isi Man-Hours
                             </button>
@@ -1526,110 +1520,106 @@ export default function App() {
                         </>
                       ) : (
                         <>
-                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
                             {realStats.manhours.manhours.toLocaleString('id-ID')}
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1">
+                          <p className="text-xs text-muted mt-1">
                             Jam kerja selamat staf &amp; pekerja lapangan
                           </p>
                         </>
                       )}
                     </div>
-                    <div className="pt-3 border-t border-[#EDE6D6] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#2F7A4A]">
+                    <div className="pt-3 border-t border-paper-3 flex items-center justify-between text-xs">
+                      <span className="font-medium text-green">
                         {realStats.manhours.hasData
                           ? `${realStats.manhours.lti} LTI tercatat`
                           : 'Belum ada data kecelakaan'}
                       </span>
-                      <span className="text-[#6E665C]">Target: Zero LTI</span>
+                      <span className="text-muted">Target: Zero LTI</span>
                     </div>
                   </div>
 
                   {/* KPI 2: TRIR & LTIFR */}
-                  <div className="bg-paper-2 rounded-[14px] p-5 sm:p-6 border border-[#DDD5C2] hover:border-[#DDD5C2] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#6E665C]">TRIR &amp; LTIFR</span>
-                      <div className="w-8 h-8 rounded-md bg-[#DDEBD9] text-[#2F7A4A] flex items-center justify-center shrink-0">
-                        <ShieldCheck className="w-4 h-4" />
-                      </div>
+                      <span className="text-xs font-medium text-muted">TRIR &amp; LTIFR</span>
+                      <ShieldCheck className="w-4 h-4 text-green shrink-0" />
                     </div>
                     <div className="my-3.5">
                       {realStats.manhours.trir === null ? (
                         <>
-                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
                             — / —
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1">
+                          <p className="text-xs text-muted mt-1">
                             TRIR &amp; LTIFR terhitung setelah man-hours diisi.
                           </p>
                         </>
                       ) : (
                         <>
                           <div className="flex items-baseline gap-2">
-                            <span className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                            <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
                               {realStats.manhours.trir.toFixed(2)}
                             </span>
-                            <span className="text-[#DDD5C2]">/</span>
-                            <span className="font-display text-xl font-medium text-[#6E665C] tabular-nums">
+                            <span className="text-rule">/</span>
+                            <span className="text-xl font-medium text-muted tabular-nums">
                               {realStats.manhours.ltifr === null
                                 ? '—'
                                 : realStats.manhours.ltifr.toFixed(2)}
                             </span>
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                          <p className="text-xs text-muted mt-1 tabular-nums">
                             {realStats.manhours.recordable} kecelakaan recordable tercatat
                           </p>
                         </>
                       )}
                     </div>
-                    <div className="pt-3 border-t border-[#EDE6D6] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#2F7A4A]">
+                    <div className="pt-3 border-t border-paper-3 flex items-center justify-between text-xs">
+                      <span className="font-medium text-green">
                         {!realStats.manhours.hasData
                           ? 'Belum ada data'
                           : realStats.manhours.recordable === 0 && realStats.manhours.lti === 0
                             ? 'Zero Accident'
                             : 'Perlu tindak lanjut'}
                       </span>
-                      <span className="text-[#6E665C]">SMK3 PP 50</span>
+                      <span className="text-muted">SMK3 PP 50</span>
                     </div>
                   </div>
 
                   {/* KPI 3: CAPA Closure Rate */}
-                  <div className="bg-paper-2 rounded-[14px] p-5 sm:p-6 border border-[#DDD5C2] hover:border-[#DDD5C2] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#6E665C]">
+                      <span className="text-xs font-medium text-muted">
                         Inspeksi K3 &amp; CAPA
                       </span>
-                      <div className="w-8 h-8 rounded-md bg-[#F6ECD2] text-[#B07A1A] flex items-center justify-center shrink-0">
-                        <ClipboardCheck className="w-4 h-4" />
-                      </div>
+                      <ClipboardCheck className="w-4 h-4 text-warn shrink-0" />
                     </div>
                     <div className="my-3.5">
                       {zoneCapaStats.rate === null ? (
                         <>
-                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
                             —
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                          <p className="text-xs text-muted mt-1 tabular-nums">
                             Belum ada temuan pada periode ini
                           </p>
                         </>
                       ) : (
                         <>
-                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
                             {zoneCapaStats.rate.toFixed(1).replace('.', ',')}%
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                          <p className="text-xs text-muted mt-1 tabular-nums">
                             {zoneCapaStats.closedCount} dari {zoneCapaStats.totalCount} temuan
                             lapangan ditutup
                           </p>
                         </>
                       )}
                     </div>
-                    <div className="pt-3 border-t border-[#EDE6D6]">
-                      <div className="w-full bg-[#EDE6D6] rounded-md h-1.5 overflow-hidden">
+                    <div className="pt-3 border-t border-paper-3">
+                      <div className="w-full bg-paper-3 rounded-md h-1.5 overflow-hidden">
                         <div
-                          className="bg-[#DF7A2E] h-1.5 rounded-md transition-transform duration-200"
+                          className="bg-accent h-1.5 rounded-md transition-transform duration-200"
                           style={{ width: `${zoneCapaStats.rate ?? 0}%` }}
                         />
                       </div>
@@ -1637,44 +1627,42 @@ export default function App() {
                   </div>
 
                   {/* KPI 4: APD, PTW & SIO Compliance */}
-                  <div className="bg-paper-2 rounded-[14px] p-5 sm:p-6 border border-[#DDD5C2] hover:border-[#DDD5C2] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#6E665C]">
+                      <span className="text-xs font-medium text-muted">
                         Kepatuhan APD &amp; SIO
                       </span>
-                      <div className="w-8 h-8 rounded-md bg-[#FBE3C8] text-[#7A4A12] flex items-center justify-center shrink-0">
-                        <Truck className="w-4 h-4" />
-                      </div>
+                      <Truck className="w-4 h-4 text-accent-deep shrink-0" />
                     </div>
                     <div className="my-3.5">
                       {realStats.compliance.rate === null ? (
                         <>
-                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
                             —
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1">
+                          <p className="text-xs text-muted mt-1">
                             Belum ada personel bersertifikat tercatat di zona ini
                           </p>
                         </>
                       ) : (
                         <>
-                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
                             {realStats.compliance.rate.toFixed(1).replace('.', ',')}%
                           </div>
-                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                          <p className="text-xs text-muted mt-1 tabular-nums">
                             {realStats.compliance.compliant} dari{' '}
                             {realStats.compliance.withCerts} personel bersertifikat aktif
                           </p>
                         </>
                       )}
                     </div>
-                    <div className="pt-3 border-t border-[#EDE6D6] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#2F7A4A]">
+                    <div className="pt-3 border-t border-paper-3 flex items-center justify-between text-xs">
+                      <span className="font-medium text-green">
                         {realStats.compliance.rate === null
                           ? 'Belum ada data sertifikasi'
                           : 'Sertifikasi K3 & SIO aktif'}
                       </span>
-                      <span className="text-[#6E665C]">P2H Rutin</span>
+                      <span className="text-muted">P2H Rutin</span>
                     </div>
                   </div>
                 </section>
@@ -1745,8 +1733,8 @@ export default function App() {
             </main>
 
             {/* Clean Footer */}
-            <footer className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 mt-4 border-t border-[#DDD5C2] w-full">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6E665C]">
+            <footer className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 mt-4 border-t border-rule w-full">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
                 <p>
                   HSE Workspace — Proyek Konstruksi Jalan Tol PT. Daya Mulia Turangga (PT. DMT).
                 </p>
