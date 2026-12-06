@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileText, Search, UserPlus } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileText, Search, Trash2, UserPlus } from 'lucide-react';
 import { formatDateId, shortZoneNames } from '../data/initialData';
 import type { CertFilter, EmployeeRecord, ZoneKey } from '../types/hse';
 
@@ -9,6 +9,7 @@ interface EmployeeTableProps {
   currentZone: ZoneKey;
   onOpenAddModal: () => void;
   onOpenDetailModal: (nrp: string) => void;
+  onDelete?: (nrp: string) => void;
 }
 
 export const EmployeeTable: React.FC<EmployeeTableProps> = ({
@@ -17,6 +18,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
   currentZone,
   onOpenAddModal,
   onOpenDetailModal,
+  onDelete,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [certFilter, setCertFilter] = useState<CertFilter>('ALL');
@@ -232,6 +234,25 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                         <FileText className="w-3.5 h-3.5 shrink-0" />
                         <span>Lihat Dossier</span>
                       </button>
+                      {!isReadOnly && onDelete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Hapus data karyawan ${emp.fullName} (${emp.nrp}) beserta dossier & sertifikasinya? Tindakan ini tidak bisa dibatalkan.`
+                              )
+                            ) {
+                              onDelete(emp.nrp);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9E2B1E] hover:bg-[#F7E4D9] px-3 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap ml-1"
+                          aria-label={`Hapus karyawan ${emp.fullName}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Hapus</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
