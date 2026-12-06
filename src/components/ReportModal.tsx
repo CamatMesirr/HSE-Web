@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
 import { compressImageFile, getTodayIsoDate, resolveZoneGroup } from '../data/initialData';
 import type { CapaItem, HazardCategory } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface ReportModalProps {
   isOpen: boolean;
@@ -56,7 +57,6 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
 
   const processSelectedPhoto = async (file: File) => {
     try {
@@ -118,16 +118,15 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={isOpen}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col"
+      labelledBy="report-modal-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="report-modal-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0">
           <div>
             <h3
@@ -395,13 +394,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs sm:text-sm font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer"
+              className="px-5 py-2 text-xs sm:text-sm font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer active:scale-[0.98]"
             >
               Simpan Temuan
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
