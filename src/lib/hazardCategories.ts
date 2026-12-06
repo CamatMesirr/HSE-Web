@@ -1,15 +1,15 @@
 import type { CapaItem, HazardCategory, HazardSlice } from '../types/hse';
 
-/** Palet Furrow untuk kategori bahaya: tangerine, oker, hijau, bata, batu, cokelat. */
-export const FURROW_HAZARD_PALETTE = [
-  '#DF7A2E',
-  '#B07A1A',
-  '#2F7A4A',
-  '#9E2B1E',
-  '#8A8172',
-  '#7A4A12',
-  '#5C6B57',
-  '#A4552B',
+/** Palet sinyal untuk kategori bahaya: biru, amber, hijau, merah, abu, teal, tinta. */
+export const SIGNAL_HAZARD_PALETTE = [
+  '#1D4ED8',
+  '#7A5200',
+  '#2E7D32',
+  '#B3261E',
+  '#5A625C',
+  '#1E40AF',
+  '#0F766E',
+  '#3D4440',
 ];
 
 /**
@@ -17,16 +17,16 @@ export const FURROW_HAZARD_PALETTE = [
  * bukan angka — distribusinya selalu dihitung dari temuan CAPA nyata.
  */
 export const DEFAULT_HAZARD_CATEGORIES: HazardCategory[] = [
-  { id: 'alat-berat', label: 'Alat Berat & Lalu Lintas Proyek', color: '#DF7A2E' },
-  { id: 'ketinggian', label: 'Pekerjaan Ketinggian & Perancah', color: '#B07A1A' },
-  { id: 'galian', label: 'Galian Tanah & Lereng Timbunan', color: '#2F7A4A' },
-  { id: 'lifting', label: 'Lifting & Rigging (Crane)', color: '#9E2B1E' },
-  { id: 'listrik', label: 'Kelistrikan & Batching Plant', color: '#8A8172' },
+  { id: 'alat-berat', label: 'Alat Berat & Lalu Lintas Proyek', color: '#1D4ED8' },
+  { id: 'ketinggian', label: 'Pekerjaan Ketinggian & Perancah', color: '#7A5200' },
+  { id: 'galian', label: 'Galian Tanah & Lereng Timbunan', color: '#2E7D32' },
+  { id: 'lifting', label: 'Lifting & Rigging (Crane)', color: '#B3261E' },
+  { id: 'listrik', label: 'Kelistrikan & Batching Plant', color: '#5A625C' },
 ];
 
 export const OTHER_HAZARD_SLICE_ID = 'lainnya';
 export const OTHER_HAZARD_LABEL = 'Lainnya';
-export const OTHER_HAZARD_COLOR = '#C9BFA9';
+export const OTHER_HAZARD_COLOR = '#9AA39B';
 
 export function normalizeHazardLabel(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
