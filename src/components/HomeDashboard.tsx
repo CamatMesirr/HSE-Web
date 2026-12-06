@@ -11,7 +11,6 @@ import {
 import {
   computeAparHealth,
   formatShortIdDate,
-  zoneLabels,
 } from '../data/initialData';
 import type {
   AparRecord,
@@ -151,7 +150,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             tol PT. Daya Mulia Turangga secara ringkas.
           </p>
           <p className="text-xs text-muted tabular-nums">
-            {zoneLabels[currentZone]} — {periodLabel}
+            Seluruh Proyek Tol — {periodLabel}
           </p>
         </div>
 
@@ -343,7 +342,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             {zoneCapa.length === 0 ? (
               <>
                 <p className="text-xs font-medium text-ink">
-                  Belum ada temuan CAPA pada {zoneLabels[currentZone]} — {periodLabel}
+                  Belum ada temuan CAPA pada periode ini
                 </p>
                 <p className="text-xs text-muted">
                   Catat temuan inspeksi lapangan pertama agar beranda terisi data nyata.
@@ -456,7 +455,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             {aparStats.total === 0 ? (
               <>
                 <p className="text-xs font-medium text-ink">
-                  Belum ada unit APAR tercatat pada {zoneLabels[currentZone]}
+                  Belum ada unit APAR tercatat di proyek ini
                 </p>
                 <p className="text-xs text-muted">
                   Tambahkan unit APAR beserta lokasi dan masa berlakunya.
