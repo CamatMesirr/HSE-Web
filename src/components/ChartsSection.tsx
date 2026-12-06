@@ -42,6 +42,7 @@ const TREND_DATASETS = [
   { label: 'Unsafe Condition', color: '#1D4ED8' },
   { label: 'Unsafe Act', color: '#7A5200' },
   { label: 'Near Miss', color: '#5A625C' },
+  { label: 'Kecelakaan Kerja', color: '#B3261E' },
 ];
 
 export const ChartsSection: React.FC<ChartsSectionProps> = ({
@@ -82,7 +83,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
         labels: trend.labels,
         datasets: TREND_DATASETS.map((set, idx) => ({
           label: set.label,
-          data: idx === 0 ? trend.uc : idx === 1 ? trend.ua : trend.nm,
+          data: idx === 0 ? trend.uc : idx === 1 ? trend.ua : idx === 2 ? trend.nm : trend.kk,
           backgroundColor: set.color,
           borderColor: set.color,
           borderRadius: isLine ? 0 : 8,
@@ -205,6 +206,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
       trendChartRef.current.data.datasets[0].data = trend.uc;
       trendChartRef.current.data.datasets[1].data = trend.ua;
       trendChartRef.current.data.datasets[2].data = trend.nm;
+      trendChartRef.current.data.datasets[3].data = trend.kk;
       trendChartRef.current.update();
     }
     if (hazardChartRef.current) {
@@ -241,7 +243,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
               Temuan Lapangan
             </h2>
             <p className="text-xs text-muted mt-0.5">
-              Unsafe Condition, Unsafe Act &amp; Near Miss — {periodLabel}
+              Unsafe Condition, Unsafe Act, Near Miss &amp; Kecelakaan Kerja — {periodLabel}
               {totalFindings === 0
                 ? ' — belum ada temuan pada periode ini'
                 : ` — ${totalFindings} temuan`}
