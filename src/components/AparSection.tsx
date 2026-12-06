@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   Wrench,
 } from 'lucide-react';
 import {
@@ -40,6 +41,7 @@ interface AparSectionProps {
     },
     successMessage: string
   ) => Promise<void>;
+  onDelete?: (code: string) => void;
 }
 
 const zoneShortLabels: Record<Exclude<ZoneKey, 'ALL'>, string> = {
@@ -55,6 +57,7 @@ export const AparSection: React.FC<AparSectionProps> = ({
   defaultInspector,
   onOpenAddModal,
   onSaveInspection,
+  onDelete,
 }) => {
   const [filter, setFilter] = useState<AparFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -541,6 +544,25 @@ export const AparSection: React.FC<AparSectionProps> = ({
                             jadwal maintenance +30 hari.
                           </span>
                           <div className="flex flex-wrap items-center gap-2.5">
+                            {onDelete && (
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      `Hapus unit APAR ${item.code} (${item.location})? Tindakan ini tidak bisa dibatalkan.`
+                                    )
+                                  ) {
+                                    onDelete(item.code);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium bg-paper-2 hover:bg-[#F7E4D9] text-[#9E2B1E] border border-[#E8B8A0] transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Hapus Unit</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={isSaving}
