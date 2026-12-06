@@ -1710,7 +1710,7 @@ export default function App() {
                 />
               )}
 
-              {/* 5. Dokumen & Administrasi K3 (JSA, PTW, Checklist, HIRADC, SOP, TBM) */}
+              {/* 5. Dokumen & Administrasi K3 (Template & Arsip, jenis dokumen bebas) */}
               {showDocs && (
                 <K3DocumentsSection
                   documents={k3Docs}
