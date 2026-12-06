@@ -4,12 +4,11 @@ name: Migrate to Shared Workspace
 # (users/<UID-metamuse1>/...) to the shared project workspace
 # (users/project-dmt/...) using Firebase Admin (bypasses firestore.rules).
 #
-# Run this BEFORE merging shared-workspace to main. Trigger it manually
-# (Actions > Migrate to Shared Workspace > Run workflow) and select the
-# shared-workspace branch. First run with apply=false (dry run, writes
+# Trigger it manually (Actions > Migrate to Shared Workspace > Run workflow)
+# on the main branch. First run with apply=false (dry run, writes
 # nothing) and check the counts in the log; then re-run with apply=true.
-# After the merge the same workflow exists on main and can be re-run
-# safely — the script skips documents already present in the target, so
+# The workflow can be re-run safely — the script skips documents already
+# present in the target, so
 # running it twice does not duplicate anything, and it never modifies or
 # deletes the source workspace.
 #
@@ -72,9 +71,9 @@ jobs:
           APPLY_FLAG=""
           if [ "${{ inputs.apply }}" = "true" ]; then APPLY_FLAG="--apply"; fi
           node /tmp/migrate-run/migrate-to-shared-workspace.mjs \
-            --service-account "$HOME/firebase-service-account.json" \
-            --source-email "${{ inputs.source_email }}" \
-            --database "${{ inputs.database }}" \
+            --service-account="$HOME/firebase-service-account.json" \
+            --source-email="${{ inputs.source_email }}" \
+            --database="${{ inputs.database }}" \
             $APPLY_FLAG
 
       - name: Expected counts reminder
