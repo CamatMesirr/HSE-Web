@@ -38,17 +38,17 @@ jobs:
       - name: Install firebase-tools
         run: npm install -g firebase-tools
 
-      - name: Write service-account file (from repo secret)
-        run: |
-          printf '%s' "${{ secrets.FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 }}" > "$HOME/firebase-service-account.json"
-          chmod 600 "$HOME/firebase-service-account.json"
+      # The previous version wrote the service-account JSON to a file and
+      # exported GOOGLE_APPLICATION_CREDENTIALS in the same run block, but
+      # firebase-tools still failed with "Failed to authenticate, have you
+      # run firebase login?" (run 47690791136, attempts 1-2). Authenticate
+      # via the official Google auth action instead: it sets up Application
+      # Default Credentials (GOOGLE_APPLICATION_CREDENTIALS) that
+      # firebase-tools honours for service-account deploys.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 }}
 
       - name: Deploy Firestore rules
-        run: |
-          # GOOGLE_APPLICATION_CREDENTIALS must point at the file written above.
-          export GOOGLE_APPLICATION_CREDENTIALS="$HOME/firebase-service-account.json"
-          firebase deploy --only firestore:rules --project metatrader5-513017
-
-      - name: Remove service-account file
-        if: always()
-        run: rm -f "$HOME/firebase-service-account.json"
+        run: firebase deploy --only firestore:rules --project metatrader5-513017 --non-interactive
