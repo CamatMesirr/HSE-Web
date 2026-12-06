@@ -1,0 +1,6 @@
+{
+  "name": "HSE Field Log & K3 Portfolio — PT. DMT",
+  "description": "Portal Administrasi HSE, CAPA Tracker, dan Manajemen Sertifikasi K3/SIO Proyek Konstruksi Jalan Tol PT. Daya Mulia Turangga (PT. DMT) dengan penyimpanan lokal dan sinkronisasi Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

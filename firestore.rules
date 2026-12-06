@@ -1,0 +1,506 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Admin-provisioned Email/Password or Google accounts (rejects anonymous auth)
+    function isAuthenticatedAccount() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Strictly verified email gate for privileged admin operations (prevents email spoofing)
+    function isVerified() {
+      return isAuthenticatedAccount() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticatedAccount() && request.auth.uid == userId;
+    }
+
+    // Zero-lookup bootstrapped admin check (safe for allow list, requires verified email)
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'khoirulasn9@gmail.com';
+    }
+
+    // Full admin check for single-doc operations (requires verified email)
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // Master Gate: supports both existing parent doc and atomic batch creation
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) ||
+        existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // 3. Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'seeded', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'seeded', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.seeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCapaRecord(data, userId, capaId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'date', 'zone', 'zoneLabel', 'type', 'hazard',
+          'desc', 'action', 'pic', 'status', 'beforePhoto', 'afterPhoto',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'date', 'zone', 'zoneLabel', 'type', 'hazard',
+          'desc', 'action', 'pic', 'status', 'beforePhoto', 'afterPhoto',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.id is string && data.id == capaId && data.id.size() >= 1 && data.id.size() <= 32 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.date is string && data.date.size() <= 32 &&
+        data.zone is string && data.zone.size() <= 20 && data.zone in ['EARTHWORK', 'BRIDGE', 'PLANT'] &&
+        data.zoneLabel is string && data.zoneLabel.size() <= 140 &&
+        data.type is string && data.type.size() <= 32 && data.type in ['Unsafe Condition', 'Unsafe Act', 'Near Miss'] &&
+        data.hazard is string && data.hazard.size() >= 1 && data.hazard.size() <= 120 &&
+        data.desc is string && data.desc.size() >= 1 && data.desc.size() <= 600 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 600 &&
+        data.pic is string && data.pic.size() >= 1 && data.pic.size() <= 120 &&
+        data.status is string && data.status.size() <= 16 && data.status in ['OPEN', 'CLOSED'] &&
+        data.beforePhoto is string && data.beforePhoto.size() <= 200000 &&
+        data.afterPhoto is string && data.afterPhoto.size() <= 200000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEducation(edu) {
+      return edu is map &&
+        edu.keys().hasAll(['level', 'school', 'major', 'year']) &&
+        edu.keys().hasOnly(['level', 'school', 'major', 'year']) &&
+        edu.level is string && edu.level.size() <= 60 &&
+        edu.school is string && edu.school.size() <= 140 &&
+        edu.major is string && edu.major.size() <= 140 &&
+        edu.year is string && edu.year.size() <= 10;
+    }
+
+    function isValidEmployeeDocs(docs) {
+      return docs is map &&
+        docs.keys().hasAll([
+          'nik', 'kk', 'npwp', 'kitasNo', 'kitasExp',
+          'ktpUploaded', 'kkUploaded', 'ktpFileName', 'kkFileName',
+          'ktpFileData', 'kkFileData'
+        ]) &&
+        docs.keys().hasOnly([
+          'nik', 'kk', 'npwp', 'kitasNo', 'kitasExp',
+          'ktpUploaded', 'kkUploaded', 'ktpFileName', 'kkFileName',
+          'ktpFileData', 'kkFileData'
+        ]) &&
+        docs.nik is string && docs.nik.size() >= 1 && docs.nik.size() <= 32 &&
+        docs.kk is string && docs.kk.size() >= 1 && docs.kk.size() <= 32 &&
+        docs.npwp is string && docs.npwp.size() <= 32 &&
+        docs.kitasNo is string && docs.kitasNo.size() <= 40 &&
+        docs.kitasExp is string && docs.kitasExp.size() <= 20 &&
+        docs.ktpUploaded is bool &&
+        docs.kkUploaded is bool &&
+        docs.ktpFileName is string && docs.ktpFileName.size() <= 140 &&
+        docs.kkFileName is string && docs.kkFileName.size() <= 140 &&
+        docs.ktpFileData is string && docs.ktpFileData.size() <= 350000 &&
+        docs.kkFileData is string && docs.kkFileData.size() <= 350000;
+    }
+
+    function isValidChildrenList(children) {
+      return children is list &&
+        children.size() <= 10 &&
+        (children.size() == 0 || (
+          children[0] is map &&
+          children[0].keys().hasOnly(['name', 'birthDate', 'gender']) &&
+          children[0].name is string && children[0].name.size() <= 120
+        ));
+    }
+
+    function isValidCertificationsList(certs) {
+      return certs is list &&
+        certs.size() <= 15 &&
+        (certs.size() == 0 || (
+          certs[0] is map &&
+          certs[0].keys().hasOnly(['name', 'number', 'issuer', 'expiry', 'status']) &&
+          certs[0].name is string && certs[0].name.size() <= 160
+        ));
+    }
+
+    function isValidEmployeeRecord(data, userId, employeeId) {
+      return data.keys().hasAll([
+          'ownerId', 'nrp', 'fullName', 'birthPlace', 'birthDate', 'gender',
+          'phone', 'email', 'nationality', 'bloodType', 'religion', 'maritalStatus',
+          'spouseName', 'children', 'emergencyName', 'emergencyPhone', 'bpjs',
+          'address', 'education', 'role', 'department', 'zone', 'employmentStatus',
+          'joinDate', 'supervisor', 'docs', 'photo', 'certifications',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'nrp', 'fullName', 'birthPlace', 'birthDate', 'gender',
+          'phone', 'email', 'nationality', 'bloodType', 'religion', 'maritalStatus',
+          'spouseName', 'children', 'emergencyName', 'emergencyPhone', 'bpjs',
+          'address', 'education', 'role', 'department', 'zone', 'employmentStatus',
+          'joinDate', 'supervisor', 'docs', 'photo', 'certifications',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.nrp is string && data.nrp == employeeId && data.nrp.size() >= 1 && data.nrp.size() <= 40 && data.nrp.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 140 &&
+        data.birthPlace is string && data.birthPlace.size() <= 80 &&
+        data.birthDate is string && data.birthDate.size() <= 20 &&
+        data.gender is string && data.gender.size() <= 20 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.nationality is string && data.nationality.size() <= 10 && data.nationality in ['WNI', 'WNA'] &&
+        data.bloodType is string && data.bloodType.size() <= 8 &&
+        data.religion is string && data.religion.size() <= 32 &&
+        data.maritalStatus is string && data.maritalStatus.size() <= 40 &&
+        data.spouseName is string && data.spouseName.size() <= 120 &&
+        isValidChildrenList(data.children) &&
+        data.emergencyName is string && data.emergencyName.size() <= 120 &&
+        data.emergencyPhone is string && data.emergencyPhone.size() <= 40 &&
+        data.bpjs is string && data.bpjs.size() <= 40 &&
+        data.address is string && data.address.size() <= 260 &&
+        isValidEducation(data.education) &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 120 &&
+        data.department is string && data.department.size() <= 120 &&
+        data.zone is string && data.zone.size() <= 20 && data.zone in ['ALL', 'EARTHWORK', 'BRIDGE', 'PLANT'] &&
+        data.employmentStatus is string && data.employmentStatus.size() <= 60 &&
+        data.joinDate is string && data.joinDate.size() <= 20 &&
+        data.supervisor is string && data.supervisor.size() <= 120 &&
+        isValidEmployeeDocs(data.docs) &&
+        data.photo is string && data.photo.size() <= 180000 &&
+        isValidCertificationsList(data.certifications) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceStats(data, userId) {
+      return data.keys().hasAll(['ownerId', 'zones', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'zones', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.zones is map &&
+        data.zones.keys().hasAll(['ALL', 'EARTHWORK', 'BRIDGE', 'PLANT']) &&
+        data.zones.keys().hasOnly(['ALL', 'EARTHWORK', 'BRIDGE', 'PLANT']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAparChecklist(c) {
+      return c is map &&
+        c.keys().hasAll([
+          'pressureOk', 'pinSealOk', 'hoseNozzleOk',
+          'bodyCylinderOk', 'accessClearOk', 'powderNotClumpedOk'
+        ]) &&
+        c.keys().hasOnly([
+          'pressureOk', 'pinSealOk', 'hoseNozzleOk',
+          'bodyCylinderOk', 'accessClearOk', 'powderNotClumpedOk'
+        ]) &&
+        c.pressureOk is bool &&
+        c.pinSealOk is bool &&
+        c.hoseNozzleOk is bool &&
+        c.bodyCylinderOk is bool &&
+        c.accessClearOk is bool &&
+        c.powderNotClumpedOk is bool;
+    }
+
+    function isValidAparRecord(data, userId, aparId) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'zone', 'location', 'type', 'capacity',
+          'expiryDate', 'nextMaintenanceDate', 'lastCheckedDate',
+          'inspector', 'checklist', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'code', 'zone', 'location', 'type', 'capacity',
+          'expiryDate', 'nextMaintenanceDate', 'lastCheckedDate',
+          'inspector', 'checklist', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.code is string && data.code == aparId && data.code.size() >= 1 && data.code.size() <= 32 && data.code.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.zone is string && data.zone.size() <= 20 && data.zone in ['EARTHWORK', 'BRIDGE', 'PLANT'] &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 140 &&
+        data.type is string && data.type.size() <= 40 && data.type in ['Dry Chemical Powder', 'CO2', 'Foam AFFF', 'Clean Agent'] &&
+        data.capacity is string && data.capacity.size() >= 1 && data.capacity.size() <= 24 &&
+        data.expiryDate is string && data.expiryDate.size() >= 1 && data.expiryDate.size() <= 20 &&
+        data.nextMaintenanceDate is string && data.nextMaintenanceDate.size() >= 1 && data.nextMaintenanceDate.size() <= 20 &&
+        data.lastCheckedDate is string && data.lastCheckedDate.size() <= 20 &&
+        data.inspector is string && data.inspector.size() <= 120 &&
+        isValidAparChecklist(data.checklist) &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidK3DocControlsList(controls) {
+      return controls is list &&
+        controls.size() <= 10 &&
+        (controls.size() == 0 || (
+          controls[0] is string && controls[0].size() >= 1 && controls[0].size() <= 200
+        ));
+    }
+
+    function isValidK3DocumentRecord(data, userId, docId) {
+      return data.keys().hasAll([
+          'ownerId', 'docNumber', 'category', 'title', 'zone', 'workLocation',
+          'revision', 'issueDate', 'validUntil', 'preparedBy', 'approvedBy',
+          'status', 'summary', 'keyControls', 'fileName', 'fileData',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'docNumber', 'category', 'title', 'zone', 'workLocation',
+          'revision', 'issueDate', 'validUntil', 'preparedBy', 'approvedBy',
+          'status', 'summary', 'keyControls', 'fileName', 'fileData',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.docNumber is string && data.docNumber == docId && data.docNumber.size() >= 1 && data.docNumber.size() <= 40 && data.docNumber.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.category is string && data.category.size() <= 20 && data.category in ['JSA', 'PTW', 'CHECKLIST', 'HIRADC', 'SOP', 'TBM'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.zone is string && data.zone.size() <= 20 && data.zone in ['ALL', 'EARTHWORK', 'BRIDGE', 'PLANT'] &&
+        data.workLocation is string && data.workLocation.size() <= 140 &&
+        data.revision is string && data.revision.size() <= 20 &&
+        data.issueDate is string && data.issueDate.size() >= 1 && data.issueDate.size() <= 20 &&
+        data.validUntil is string && data.validUntil.size() <= 20 &&
+        data.preparedBy is string && data.preparedBy.size() >= 1 && data.preparedBy.size() <= 120 &&
+        data.approvedBy is string && data.approvedBy.size() <= 120 &&
+        data.status is string && data.status.size() <= 16 && data.status in ['ACTIVE', 'REVIEW', 'EXPIRED'] &&
+        data.summary is string && data.summary.size() <= 600 &&
+        isValidK3DocControlsList(data.keyControls) &&
+        data.fileName is string && data.fileName.size() <= 140 &&
+        data.fileData is string && data.fileData.size() <= 700000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Security Rules
+
+    // Admin registry (server-managed only)
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // User profile & private HSE workspace root
+    match /users/{userId} {
+      allow get: if isAuthenticatedAccount() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAuthenticatedAccount() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isAuthenticatedAccount() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isOwner(userId);
+
+      allow update: if isAuthenticatedAccount() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'seeded', 'updatedAt']) &&
+        (isOwner(userId) || isAdmin());
+
+      allow delete: if false;
+
+      // CAPA Inspection Findings subcollection
+      match /capa/{capaId} {
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(capaId) && (isOwner(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(capaId) &&
+          isValidCapaRecord(incoming(), userId, capaId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isOwner(userId) &&
+          parentUserExists(userId);
+
+        allow update: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(capaId) &&
+          isValidCapaRecord(incoming(), userId, capaId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) && (
+            // Action 1: Close OPEN CAPA finding (with optional After photo)
+            (isOwner(userId) && existing().status == 'OPEN' && incoming().status == 'CLOSED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'afterPhoto', 'updatedAt'])) ||
+            // Action 2: Reopen or update verification photo/status by owner or admin
+            ((isOwner(userId) || isAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'afterPhoto', 'updatedAt']))
+          );
+
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(capaId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Employee Dossiers & K3 Certifications subcollection (Strict PII Isolation)
+      match /employees/{employeeId} {
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(employeeId) && (isOwner(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(employeeId) &&
+          isValidEmployeeRecord(incoming(), userId, employeeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isOwner(userId) &&
+          parentUserExists(userId);
+
+        allow update: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(employeeId) &&
+          isValidEmployeeRecord(incoming(), userId, employeeId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().nrp == existing().nrp &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'phone', 'email', 'address', 'role', 'department',
+            'zone', 'employmentStatus', 'supervisor', 'docs', 'photo',
+            'certifications', 'updatedAt'
+          ]) &&
+          (isOwner(userId) || isAdmin()) &&
+          parentUserExists(userId);
+
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(employeeId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Workspace KPI & Chart Statistics subcollection
+      match /stats/{statId} {
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(statId) && (isOwner(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(statId) &&
+          isValidWorkspaceStats(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isOwner(userId) &&
+          parentUserExists(userId);
+
+        allow update: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(statId) &&
+          isValidWorkspaceStats(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['zones', 'updatedAt']) &&
+          (isOwner(userId) || isAdmin()) &&
+          parentUserExists(userId);
+
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(statId) && (isOwner(userId) || isAdmin());
+      }
+
+      // APAR Fire Extinguisher Checklist & Expiry Tracking subcollection
+      match /apar/{aparId} {
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(aparId) && (isOwner(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(aparId) &&
+          isValidAparRecord(incoming(), userId, aparId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isOwner(userId) &&
+          parentUserExists(userId);
+
+        allow update: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(aparId) &&
+          isValidAparRecord(incoming(), userId, aparId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().code == existing().code &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) && (
+            // Action 1: Routine physical checklist inspection & schedule update
+            ((isOwner(userId) || isAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'checklist', 'lastCheckedDate', 'nextMaintenanceDate', 'inspector', 'notes', 'updatedAt'
+              ])) ||
+            // Action 2: Refill / expiry renewal & unit placement update
+            ((isOwner(userId) || isAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'location', 'zone', 'type', 'capacity', 'expiryDate', 'nextMaintenanceDate',
+                'lastCheckedDate', 'inspector', 'checklist', 'notes', 'updatedAt'
+              ]))
+          );
+
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(aparId) && (isOwner(userId) || isAdmin());
+      }
+
+      // K3 Operational Documents subcollection (JSA, PTW, Checklists, HIRADC, SOP, TBM)
+      match /k3docs/{docId} {
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidK3DocumentRecord(incoming(), userId, docId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isOwner(userId) &&
+          parentUserExists(userId);
+
+        allow update: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidK3DocumentRecord(incoming(), userId, docId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().docNumber == existing().docNumber &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) && (
+            // Action 1: Status approval, review toggle, or validity extension
+            ((isOwner(userId) || isAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'approvedBy', 'validUntil', 'revision', 'updatedAt'
+              ])) ||
+            // Action 2: Full document revision or attachment update
+            ((isOwner(userId) || isAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'category', 'title', 'zone', 'workLocation', 'revision', 'issueDate',
+                'validUntil', 'preparedBy', 'approvedBy', 'status', 'summary',
+                'keyControls', 'fileName', 'fileData', 'updatedAt'
+              ]))
+          );
+
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

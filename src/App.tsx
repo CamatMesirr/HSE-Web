@@ -1,0 +1,1538 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import {
+  BarChart3,
+  Camera,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Cloud,
+  Database,
+  Eye,
+  FilePlus2,
+  FileText,
+  Flame,
+  HardHat,
+  Home,
+  Info,
+  Loader2,
+  LogIn,
+  LogOut,
+  Menu,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Truck,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { AparFormModal } from './components/AparFormModal';
+import { AparSection } from './components/AparSection';
+import { AuthLanding, INTERNAL_AUTH_DOMAIN } from './components/AuthLanding';
+import { CapaTable } from './components/CapaTable';
+import { ChartsSection } from './components/ChartsSection';
+import { CloudSettingsModal } from './components/CloudSettingsModal';
+import { EmployeeDetailModal } from './components/EmployeeDetailModal';
+import { EmployeeFormModal } from './components/EmployeeFormModal';
+import { EmployeeTable } from './components/EmployeeTable';
+import { HomeDashboard } from './components/HomeDashboard';
+import { K3DocumentDetailModal } from './components/K3DocumentDetailModal';
+import { K3DocumentFormModal } from './components/K3DocumentFormModal';
+import { K3DocumentsSection } from './components/K3DocumentsSection';
+import { PhotoLightboxModal } from './components/PhotoLightboxModal';
+import { ReportModal } from './components/ReportModal';
+import {
+  buildInitialAparItems,
+  buildInitialK3Documents,
+  computeAparHealth,
+  computeK3DocValidity,
+  formatMonthLabel,
+  initialBaseStats,
+  initialCapaItems,
+  initialEmployees,
+  LOCAL_STORAGE_KEYS,
+  resolveMonthBucket,
+  zoneLabels,
+} from './data/initialData';
+import { auth } from './lib/firebase';
+import {
+  createAparInFirestore,
+  createCapaInFirestore,
+  createEmployeeInFirestore,
+  createK3DocumentInFirestore,
+  deleteK3DocumentInFirestore,
+  ensureUserWorkspaceAndSeed,
+  resetWorkspaceInFirestore,
+  subscribeToWorkspaceData,
+  updateAparInspectionInFirestore,
+  updateCapaInFirestore,
+  updateK3DocumentAttachmentInFirestore,
+  updateK3DocumentStatusInFirestore,
+} from './lib/hseFirestore';
+import type {
+  AparChecklist,
+  AparRecord,
+  BaseStatsMap,
+  CapaFilter,
+  CapaItem,
+  CloudSyncState,
+  EmployeeRecord,
+  K3DocumentRecord,
+  PeriodMode,
+  SidebarModule,
+  ToastItem,
+  ZoneKey,
+} from './types/hse';
+
+function cloneData<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj)) as T;
+}
+
+function getNextNumericSuffix(ids: string[], minStart: number): number {
+  let maxNum = minStart - 1;
+  for (const id of ids) {
+    const match = id.match(/(\d+)$/);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (!Number.isNaN(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+  }
+  return maxNum + 1;
+}
+
+function formatAccountHandle(user: User): string {
+  if (!user.email) return 'Tim HSE';
+  const suffix = `@${INTERNAL_AUTH_DOMAIN}`;
+  if (user.email.toLowerCase().endsWith(suffix)) {
+    return user.email.slice(0, -suffix.length);
+  }
+  return user.email;
+}
+
+function formatAccountDisplayName(user: User): string {
+  if (user.displayName && user.displayName.trim()) {
+    return user.displayName.trim();
+  }
+  const handle = formatAccountHandle(user);
+  return handle.includes('@') ? handle.split('@')[0] : handle;
+}
+
+function getInitialsFromLabel(label: string): string {
+  const cleaned = label.trim() || 'HSE';
+  const parts = cleaned.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+export default function App() {
+  // Firebase Auth & Guest Mode state
+  const [user, setUser] = useState<User | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
+
+  const isReadOnly = isGuest || !user;
+
+  // Realtime Cloud Firestore domain state
+  const [baseStats, setBaseStats] = useState<BaseStatsMap>(() => cloneData(initialBaseStats));
+  const [capaItems, setCapaItems] = useState<CapaItem[]>(() => cloneData(initialCapaItems));
+  const [aparItems, setAparItems] = useState<AparRecord[]>(() => buildInitialAparItems());
+  const [k3Docs, setK3Docs] = useState<K3DocumentRecord[]>(() => buildInitialK3Documents());
+  const [employeesData, setEmployeesData] = useState<EmployeeRecord[]>(() =>
+    cloneData(initialEmployees)
+  );
+
+  // Optional Google Sheets Sync state
+  const [googleSheetsApiUrl, setGoogleSheetsApiUrl] = useState<string>(
+    () => localStorage.getItem(LOCAL_STORAGE_KEYS.GOOGLE_SHEETS_URL) || ''
+  );
+  const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>(() =>
+    localStorage.getItem(LOCAL_STORAGE_KEYS.GOOGLE_SHEETS_URL) ? 'connected' : 'idle'
+  );
+
+  // Navigation & Filters (Default to clean Beranda tab)
+  const [activeSidebarModule, setActiveSidebarModule] = useState<SidebarModule>('HOME');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [currentZone, setCurrentZone] = useState<ZoneKey>('ALL');
+  const [periodMode, setPeriodMode] = useState<PeriodMode>('MONTHLY');
+  const [currentPeriod, setCurrentPeriod] = useState('2026-11');
+  const [currentYear, setCurrentYear] = useState('2026');
+  const [currentCapaFilter, setCurrentCapaFilter] = useState<CapaFilter>('ALL');
+
+  // Modals
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [aparFormOpen, setAparFormOpen] = useState(false);
+  const [k3DocFormOpen, setK3DocFormOpen] = useState(false);
+  const [detailK3DocNumber, setDetailK3DocNumber] = useState<string | null>(null);
+  const [lightboxItemId, setLightboxItemId] = useState<string | null>(null);
+  const [employeeFormOpen, setEmployeeFormOpen] = useState(false);
+  const [detailEmployeeNrp, setDetailEmployeeNrp] = useState<string | null>(null);
+  const [cloudSettingsOpen, setCloudSettingsOpen] = useState(false);
+
+  // Toasts
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastCounterRef = useRef(0);
+  const hasGreetedUidRef = useRef<string | null>(null);
+
+  const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'info') => {
+    const id = ++toastCounterRef.current;
+    setToasts((prev) => [...prev, { id, message, type }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  }, []);
+
+  // Listen to Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAvatarLoadError(false);
+      setAuthReady(true);
+      if (firebaseUser) {
+        setIsGuest(false);
+      } else {
+        setWorkspaceReady(false);
+        hasGreetedUidRef.current = null;
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Initialize & subscribe to user's private Cloud Firestore workspace
+  useEffect(() => {
+    if (!user) return;
+
+    let cancelled = false;
+    let unsubscribeData: (() => void) | null = null;
+    setWorkspaceReady(false);
+
+    const bootstrapWorkspace = async () => {
+      try {
+        await ensureUserWorkspaceAndSeed(user);
+        if (cancelled) return;
+
+        unsubscribeData = subscribeToWorkspaceData(user.uid, {
+          onCapaChange: (items) => {
+            if (!cancelled) setCapaItems(items);
+          },
+          onEmployeesChange: (employees) => {
+            if (!cancelled) setEmployeesData(employees);
+          },
+          onAparChange: (items) => {
+            if (!cancelled) setAparItems(items);
+          },
+          onK3DocsChange: (docs) => {
+            if (!cancelled) setK3Docs(docs);
+          },
+          onStatsChange: (stats) => {
+            if (!cancelled) setBaseStats(stats);
+          },
+          onError: (err) => {
+            if (!cancelled) setFatalError(err);
+          },
+        });
+
+        setWorkspaceReady(true);
+        if (hasGreetedUidRef.current !== user.uid) {
+          hasGreetedUidRef.current = user.uid;
+          showToast(
+            `Selamat datang, ${formatAccountDisplayName(user)}. Data tersinkron ke Cloud Firestore.`,
+            'success'
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setFatalError(err instanceof Error ? err : new Error(String(err)));
+        }
+      }
+    };
+
+    bootstrapWorkspace();
+
+    return () => {
+      cancelled = true;
+      if (unsubscribeData) unsubscribeData();
+    };
+  }, [user, showToast]);
+
+  // Optional Google Sheets push
+  const pushToGoogleSheets = useCallback(
+    async (action: string, data: unknown) => {
+      if (!googleSheetsApiUrl) return;
+      setCloudSyncState('syncing');
+      try {
+        const res = await fetch(googleSheetsApiUrl, {
+          method: 'POST',
+          body: JSON.stringify({ action, data }),
+        });
+        if (!res.ok) throw new Error(`HTTP status ${res.status}`);
+        const json = (await res.json()) as { status?: string; message?: string };
+        if (json.status !== 'ok') {
+          throw new Error(json.message || 'Server mengembalikan status error');
+        }
+        setCloudSyncState('connected');
+      } catch {
+        setCloudSyncState('error');
+        showToast('Tersimpan di Cloud Firestore, namun gagal sinkron ke Google Sheets.', 'info');
+      }
+    },
+    [googleSheetsApiUrl, showToast]
+  );
+
+  const testGoogleSheetsConnection = useCallback(
+    async (targetUrl: string) => {
+      if (!targetUrl) return;
+      setCloudSyncState('syncing');
+      try {
+        const res = await fetch(targetUrl);
+        if (!res.ok) throw new Error(`HTTP status ${res.status}`);
+        const json = (await res.json()) as { status?: string };
+        if (json.status === 'ok') {
+          setCloudSyncState('connected');
+          showToast('Koneksi cadangan Google Sheets berhasil diaktifkan.', 'success');
+        } else {
+          setCloudSyncState('error');
+          showToast('URL Google Sheets tidak mengembalikan status ok.', 'info');
+        }
+      } catch {
+        setCloudSyncState('error');
+        showToast('Gagal menghubungi URL Google Sheets.', 'info');
+      }
+    },
+    [showToast]
+  );
+
+  // Close active modals / drawer on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (reportModalOpen) setReportModalOpen(false);
+      if (aparFormOpen) setAparFormOpen(false);
+      if (k3DocFormOpen) setK3DocFormOpen(false);
+      if (detailK3DocNumber) setDetailK3DocNumber(null);
+      if (lightboxItemId) setLightboxItemId(null);
+      if (employeeFormOpen) setEmployeeFormOpen(false);
+      if (detailEmployeeNrp) setDetailEmployeeNrp(null);
+      if (cloudSettingsOpen) setCloudSettingsOpen(false);
+      if (mobileSidebarOpen) setMobileSidebarOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    reportModalOpen,
+    aparFormOpen,
+    k3DocFormOpen,
+    detailK3DocNumber,
+    lightboxItemId,
+    employeeFormOpen,
+    detailEmployeeNrp,
+    cloudSettingsOpen,
+    mobileSidebarOpen,
+  ]);
+
+  // Computed dashboard metrics & chart stats
+  const computedStats = useMemo(() => {
+    const bucket = resolveMonthBucket(currentPeriod, periodMode);
+    const rawStats = baseStats[currentZone]?.[bucket] || initialBaseStats[currentZone][bucket];
+    const yearFactor =
+      periodMode === 'YEARLY'
+        ? currentYear === '2026'
+          ? 2.4
+          : currentYear === '2025'
+            ? 2.1
+            : 1.8
+        : 1;
+
+    return {
+      ...rawStats,
+      manhours: Math.round(rawStats.manhours * yearFactor),
+      months:
+        periodMode === 'YEARLY'
+          ? ['Q1 (Jan–Mar)', 'Q2 (Apr–Jun)', 'Q3 (Jul–Sep)', 'Q4 (Okt–Des)']
+          : rawStats.months,
+      tbm: rawStats.tbm.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 2.2 : 1))),
+      uc: rawStats.uc.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 1.8 : 1))),
+      ua: rawStats.ua.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 1.6 : 1))),
+    };
+  }, [baseStats, currentZone, currentPeriod, periodMode, currentYear]);
+
+  const zoneCapaStats = useMemo(() => {
+    const zoneItems = capaItems.filter(
+      (item) => currentZone === 'ALL' || item.zone === currentZone
+    );
+    const closedCount = zoneItems.filter((item) => item.status === 'CLOSED').length;
+    const totalCount = zoneItems.length;
+    const rate = totalCount > 0 ? (closedCount / totalCount) * 100 : 100;
+    return { closedCount, totalCount, rate };
+  }, [capaItems, currentZone]);
+
+  const openCapaCount = useMemo(
+    () => capaItems.filter((item) => item.status === 'OPEN').length,
+    [capaItems]
+  );
+
+  const aparAttentionCount = useMemo(
+    () => aparItems.filter((item) => computeAparHealth(item).status !== 'READY').length,
+    [aparItems]
+  );
+
+  const k3DocsAttentionCount = useMemo(
+    () =>
+      k3Docs.filter((doc) => {
+        const v = computeK3DocValidity(doc);
+        return v.effectiveStatus === 'REVIEW' || v.effectiveStatus === 'EXPIRED';
+      }).length,
+    [k3Docs]
+  );
+
+  const nextCapaNumber = useMemo(
+    () => getNextNumericSuffix(capaItems.map((c) => c.id), 1),
+    [capaItems]
+  );
+
+  const nextAparNumber = useMemo(
+    () => getNextNumericSuffix(aparItems.map((a) => a.code), 3),
+    [aparItems]
+  );
+
+  const nextK3DocNumber = useMemo(
+    () => getNextNumericSuffix(k3Docs.map((d) => d.docNumber), 23),
+    [k3Docs]
+  );
+
+  const nextEmployeeSequence = useMemo(
+    () => getNextNumericSuffix(employeesData.map((e) => e.nrp), 13),
+    [employeesData]
+  );
+
+  // Throw fatal Firestore errors so ErrorBoundary catches them cleanly
+  if (fatalError) {
+    throw fatalError;
+  }
+
+  // Handlers
+  const handleEnterGuestMode = () => {
+    setBaseStats(cloneData(initialBaseStats));
+    setCapaItems(cloneData(initialCapaItems));
+    setAparItems(buildInitialAparItems());
+    setK3Docs(buildInitialK3Documents());
+    setEmployeesData(cloneData(initialEmployees));
+    setCurrentZone('ALL');
+    setPeriodMode('MONTHLY');
+    setCurrentPeriod('2026-11');
+    setCurrentYear('2026');
+    setCurrentCapaFilter('ALL');
+    setActiveSidebarModule('HOME');
+    setReportModalOpen(false);
+    setAparFormOpen(false);
+    setK3DocFormOpen(false);
+    setDetailK3DocNumber(null);
+    setEmployeeFormOpen(false);
+    setCloudSettingsOpen(false);
+    setIsGuest(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('Masuk sebagai Tamu (Mode Lihat Saja). Perubahan data dinonaktifkan.', 'info');
+  };
+
+  const handleExitGuestMode = () => {
+    setMobileSidebarOpen(false);
+    setLightboxItemId(null);
+    setDetailK3DocNumber(null);
+    setDetailEmployeeNrp(null);
+    setIsGuest(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLogout = async () => {
+    try {
+      setMobileSidebarOpen(false);
+      await signOut(auth);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Anda telah keluar dari HSE Workspace.', 'info');
+    } catch {
+      showToast('Gagal keluar dari sesi akun.', 'error');
+    }
+  };
+
+  const handleResetSimulation = async () => {
+    if (isReadOnly || !user || isResetting) return;
+    setIsResetting(true);
+    try {
+      await resetWorkspaceInFirestore(
+        user.uid,
+        capaItems.map((c) => c.id),
+        employeesData.map((e) => e.nrp),
+        aparItems.map((a) => a.code),
+        k3Docs.map((d) => d.docNumber)
+      );
+      setCurrentZone('ALL');
+      setPeriodMode('MONTHLY');
+      setCurrentPeriod('2026-11');
+      setCurrentYear('2026');
+      setCurrentCapaFilter('ALL');
+      showToast(
+        'Data simulasi proyek tol, APAR, dokumen K3 & karyawan dikembalikan ke kondisi awal.',
+        'info'
+      );
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  const handleToggleCapaStatus = async (id: string) => {
+    if (isReadOnly || !user) return;
+    const target = capaItems.find((i) => i.id === id);
+    if (!target) return;
+    const newStatus: CapaItem['status'] = target.status === 'OPEN' ? 'CLOSED' : 'OPEN';
+
+    try {
+      await updateCapaInFirestore(user.uid, id, newStatus, target.afterPhoto);
+      pushToGoogleSheets('UPDATE_CAPA', {
+        id,
+        status: newStatus,
+        afterPhoto: target.afterPhoto || '',
+      });
+      showToast(
+        newStatus === 'CLOSED'
+          ? `Temuan ${id} telah diverifikasi & ditutup.`
+          : `Temuan ${id} dibuka kembali untuk pemantauan ulang.`,
+        newStatus === 'CLOSED' ? 'success' : 'info'
+      );
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleAddCapa = async (newEntry: CapaItem, hasPhoto: boolean) => {
+    if (isReadOnly || !user) return;
+    const updatedStats = cloneData(baseStats);
+    const targetZones: ZoneKey[] = ['ALL', newEntry.zone];
+    const periods: Array<'FULL' | 'M1_2' | 'M3_4'> = ['FULL', 'M1_2', 'M3_4'];
+
+    targetZones.forEach((z) => {
+      periods.forEach((p) => {
+        const lastIdx = updatedStats[z][p].uc.length - 1;
+        if (newEntry.type === 'Unsafe Condition') updatedStats[z][p].uc[lastIdx] += 1;
+        if (newEntry.type === 'Unsafe Act') updatedStats[z][p].ua[lastIdx] += 1;
+        if (newEntry.type === 'Near Miss') updatedStats[z][p].nm[lastIdx] += 1;
+      });
+    });
+
+    try {
+      await createCapaInFirestore(user.uid, newEntry, updatedStats);
+      setReportModalOpen(false);
+      pushToGoogleSheets('ADD_CAPA', newEntry);
+      showToast(
+        hasPhoto
+          ? `Temuan ${newEntry.id} beserta foto bukti berhasil disimpan ke Cloud.`
+          : `Temuan ${newEntry.id} berhasil dicatat ke log CAPA.`,
+        'success'
+      );
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleUploadAfterPhoto = async (id: string, compressedDataUrl: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await updateCapaInFirestore(user.uid, id, 'CLOSED', compressedDataUrl);
+      pushToGoogleSheets('UPDATE_CAPA', {
+        id,
+        status: 'CLOSED',
+        afterPhoto: compressedDataUrl,
+      });
+      showToast(`Foto perbaikan diunggah & temuan ${id} resmi ditutup.`, 'success');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleAddEmployee = async (newEmp: EmployeeRecord) => {
+    if (isReadOnly || !user) return;
+    try {
+      await createEmployeeInFirestore(user.uid, newEmp);
+      setEmployeeFormOpen(false);
+      pushToGoogleSheets('ADD_EMPLOYEE', newEmp);
+      showToast(`Karyawan ${newEmp.fullName} (${newEmp.nrp}) berhasil didaftarkan.`, 'success');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleAddApar = async (newApar: AparRecord) => {
+    if (isReadOnly || !user) return;
+    try {
+      await createAparInFirestore(user.uid, newApar);
+      setAparFormOpen(false);
+      showToast(`Unit APAR ${newApar.code} berhasil ditambahkan ke daftar lokasi.`, 'success');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleSaveAparInspection = async (
+    code: string,
+    updates: {
+      checklist: AparChecklist;
+      lastCheckedDate: string;
+      nextMaintenanceDate: string;
+      inspector: string;
+      notes: string;
+      expiryDate?: string;
+    },
+    successMessage: string
+  ) => {
+    if (isReadOnly || !user) return;
+    try {
+      await updateAparInspectionInFirestore(user.uid, code, updates);
+      showToast(successMessage, 'success');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleAddK3Doc = async (newDoc: K3DocumentRecord) => {
+    if (isReadOnly || !user) return;
+    try {
+      await createK3DocumentInFirestore(user.uid, newDoc);
+      setK3DocFormOpen(false);
+      showToast(`Dokumen K3 ${newDoc.docNumber} berhasil disimpan ke Cloud.`, 'success');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleUpdateK3DocStatus = async (
+    docNumber: string,
+    updates: {
+      status: K3DocumentRecord['status'];
+      approvedBy?: string;
+      validUntil?: string;
+    },
+    successMessage: string
+  ) => {
+    if (isReadOnly || !user) return;
+    try {
+      await updateK3DocumentStatusInFirestore(user.uid, docNumber, updates);
+      showToast(successMessage, 'success');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleUpdateK3DocAttachment = async (
+    docNumber: string,
+    fileName: string,
+    fileData: string
+  ) => {
+    if (isReadOnly || !user) return;
+    try {
+      await updateK3DocumentAttachmentInFirestore(user.uid, docNumber, { fileName, fileData });
+      showToast(
+        fileName
+          ? `Berkas "${fileName}" berhasil diunggah ke dokumen ${docNumber}.`
+          : `Lampiran berkas pada dokumen ${docNumber} telah dihapus.`,
+        fileName ? 'success' : 'info'
+      );
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleDeleteK3Doc = async (docNumber: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await deleteK3DocumentInFirestore(user.uid, docNumber);
+      showToast(`Dokumen K3 ${docNumber} telah dihapus.`, 'info');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleSaveCloudUrl = (url: string) => {
+    if (isReadOnly) return;
+    setGoogleSheetsApiUrl(url);
+    localStorage.setItem(LOCAL_STORAGE_KEYS.GOOGLE_SHEETS_URL, url);
+    setCloudSettingsOpen(false);
+    testGoogleSheetsConnection(url);
+  };
+
+  const handleDisconnectCloud = () => {
+    if (isReadOnly) return;
+    setGoogleSheetsApiUrl('');
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.GOOGLE_SHEETS_URL);
+    setCloudSyncState('idle');
+    showToast('Koneksi Google Sheets diputuskan. Cloud Firestore tetap aktif.', 'info');
+  };
+
+  const handleSelectModule = (mod: SidebarModule) => {
+    setActiveSidebarModule(mod);
+    setMobileSidebarOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleMonthInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value.trim();
+    if (/^\d{4}-\d{2}$/.test(val)) {
+      setCurrentPeriod(val);
+    } else if (val === '') {
+      setCurrentPeriod('2026-11');
+    } else {
+      showToast('Format bulan tidak valid. Gunakan format YYYY-MM (contoh: 2026-11).', 'info');
+    }
+  };
+
+  const activeLightboxItem = useMemo(
+    () => capaItems.find((item) => item.id === lightboxItemId) || null,
+    [capaItems, lightboxItemId]
+  );
+
+  const activeDetailEmployee = useMemo(
+    () => employeesData.find((emp) => emp.nrp === detailEmployeeNrp) || null,
+    [employeesData, detailEmployeeNrp]
+  );
+
+  const activeDetailK3Doc = useMemo(
+    () => k3Docs.find((doc) => doc.docNumber === detailK3DocNumber) || null,
+    [k3Docs, detailK3DocNumber]
+  );
+
+  const sheetsStatusLabel = !googleSheetsApiUrl
+    ? 'Firestore Aktif'
+    : cloudSyncState === 'syncing'
+      ? 'Sinkronisasi Sheets...'
+      : cloudSyncState === 'error'
+        ? 'Sheets Error'
+        : 'Firestore + Sheets';
+
+  const sheetsIndicatorColor = !googleSheetsApiUrl
+    ? 'text-[#1E8E3E]'
+    : cloudSyncState === 'syncing'
+      ? 'text-[#E37400]'
+      : cloudSyncState === 'error'
+        ? 'text-[#D93025]'
+        : 'text-[#1E8E3E]';
+
+  const periodDisplayLabel =
+    periodMode === 'YEARLY' ? `Tahun ${currentYear}` : formatMonthLabel(currentPeriod);
+
+  const showHome = activeSidebarModule === 'HOME';
+  const showOverview = activeSidebarModule === 'OVERVIEW';
+  const showCapa = activeSidebarModule === 'CAPA';
+  const showApar = activeSidebarModule === 'APAR';
+  const showDocs = activeSidebarModule === 'DOCS';
+  const showEmployees = activeSidebarModule === 'EMPLOYEES';
+
+  const accountDisplayName = user ? formatAccountDisplayName(user) : 'Tamu (Pengunjung)';
+  const accountSubtitle = user ? formatAccountHandle(user) : 'Mode Lihat Saja';
+  const accountInitials = user ? getInitialsFromLabel(accountDisplayName) : 'TM';
+
+  return (
+    <>
+      {/* Material 3 Snackbar / Toast Container */}
+      <div
+        aria-live="polite"
+        className="fixed bottom-6 right-6 z-[60] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className="pointer-events-auto bg-[#202124] text-white px-4 py-3 rounded-2xl shadow-[var(--shadow-float)] flex items-center gap-3 text-xs leading-relaxed"
+          >
+            {toast.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-[#81C995] shrink-0" />
+            ) : toast.type === 'error' ? (
+              <Info className="w-4 h-4 text-[#F28B82] shrink-0" />
+            ) : (
+              <Info className="w-4 h-4 text-[#8AB4F8] shrink-0" />
+            )}
+            <span className="flex-1">{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
+              className="text-[#9AA0A6] hover:text-white p-1 rounded-full cursor-pointer"
+              aria-label="Tutup notifikasi"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Loading Screen while checking Firebase Auth / Seeding Firestore */}
+      {!isGuest && (!authReady || (user && !workspaceReady)) ? (
+        <div className="min-h-screen bg-[#F8F9FA] flex flex-col items-center justify-center p-6">
+          <div className="bg-white rounded-[28px] border border-[#E8EAED] px-8 py-7 shadow-[var(--shadow-soft)] flex flex-col items-center gap-4 max-w-sm w-full text-center">
+            <div className="w-12 h-12 rounded-2xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#202124]">
+                {!authReady ? 'Memeriksa Sesi Akun...' : 'Menyiapkan Ruang Kerja HSE...'}
+              </h2>
+              <p className="text-xs text-[#5F6368] mt-1">
+                {!authReady
+                  ? 'Menghubungkan dengan sistem autentikasi HSE PT. DMT'
+                  : 'Menyinkronkan data CAPA, APAR & Dossier Karyawan dari Cloud Firestore'}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : !user && !isGuest ? (
+        <AuthLanding onEnterGuestMode={handleEnterGuestMode} onNotify={showToast} />
+      ) : (
+        <div className="min-h-screen flex bg-[#F8F9FA]">
+          {/* Mobile Sidebar Backdrop */}
+          {mobileSidebarOpen && (
+            <div
+              onClick={() => setMobileSidebarOpen(false)}
+              className="fixed inset-0 z-40 bg-[#202124]/40 backdrop-blur-[1px] lg:hidden"
+            />
+          )}
+
+          {/* Google Workspace-Style Navigation Drawer */}
+          <aside
+            className={`fixed inset-y-0 left-0 z-40 w-[272px] bg-[#F8F9FA] lg:bg-white border-r border-[#E8EAED] flex flex-col transform transition-transform duration-200 ease-out lg:translate-x-0 ${
+              mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
+          >
+            {/* Brand Header */}
+            <div className="px-5 py-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-2xl bg-[#1A73E8] text-white flex items-center justify-center shrink-0">
+                  <HardHat className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="font-display text-[15px] font-semibold text-[#202124] block truncate">
+                    HSE Workspace
+                  </span>
+                  <span className="text-[11px] text-[#5F6368] block truncate">
+                    PT. Daya Mulia Turangga
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(false)}
+                className="lg:hidden text-[#5F6368] hover:text-[#202124] hover:bg-[#E8EAED] p-1.5 rounded-full cursor-pointer"
+                aria-label="Tutup Menu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Google Workspace Extended FAB (Hidden in Read-Only Guest Mode) */}
+            {!isReadOnly && (
+              <div className="px-4 pb-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportModalOpen(true);
+                    setMobileSidebarOpen(false);
+                  }}
+                  className="inline-flex items-center gap-3 bg-white hover:bg-[#F8F9FA] active:bg-[#E8F0FE] text-[#202124] border border-[#E8EAED] pl-4 pr-5 py-3 rounded-2xl text-sm font-medium shadow-[var(--shadow-fab)] hover:shadow-[var(--shadow-float)] transition cursor-pointer"
+                >
+                  <Plus className="w-5 h-5 text-[#1A73E8] shrink-0" strokeWidth={2.5} />
+                  <span>Catat Temuan</span>
+                </button>
+              </div>
+            )}
+
+            {/* Scrollable Navigation Body */}
+            <div className="px-3 py-2 space-y-5 overflow-y-auto flex-1">
+              {/* Material 3 Navigation Pill Items */}
+              <nav className="space-y-1" aria-label="Navigasi Modul K3">
+                {(
+                  [
+                    { key: 'HOME', label: 'Beranda', icon: Home },
+                    { key: 'OVERVIEW', label: 'KPI & Grafik', icon: BarChart3 },
+                    {
+                      key: 'CAPA',
+                      label: 'Log CAPA',
+                      icon: ClipboardCheck,
+                      meta: openCapaCount > 0 ? `${openCapaCount} Open` : String(capaItems.length),
+                      metaClass:
+                        openCapaCount > 0
+                          ? 'text-[#E37400] font-semibold'
+                          : 'text-[#5F6368] font-medium',
+                    },
+                    {
+                      key: 'APAR',
+                      label: 'Inspeksi APAR',
+                      icon: Flame,
+                      meta:
+                        aparAttentionCount > 0
+                          ? `${aparAttentionCount} Perlu Cek`
+                          : String(aparItems.length),
+                      metaClass:
+                        aparAttentionCount > 0
+                          ? 'text-[#D93025] font-semibold'
+                          : 'text-[#1E8E3E] font-medium',
+                    },
+                    {
+                      key: 'DOCS',
+                      label: 'Dokumen K3',
+                      icon: FileText,
+                      meta:
+                        k3DocsAttentionCount > 0
+                          ? `${k3DocsAttentionCount} Review`
+                          : String(k3Docs.length),
+                      metaClass:
+                        k3DocsAttentionCount > 0
+                          ? 'text-[#E37400] font-semibold'
+                          : 'text-[#5F6368] font-medium',
+                    },
+                    {
+                      key: 'EMPLOYEES',
+                      label: 'Karyawan & SIO',
+                      icon: Users,
+                      meta: String(employeesData.length),
+                      metaClass: 'text-[#5F6368] font-medium',
+                    },
+                  ] as const
+                ).map((item) => {
+                  const Icon = item.icon;
+                  const active = activeSidebarModule === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => handleSelectModule(item.key)}
+                      className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-full text-[13px] transition cursor-pointer ${
+                        active
+                          ? 'bg-[#E8F0FE] text-[#1967D2] font-semibold'
+                          : 'text-[#3C4043] hover:bg-[#F1F3F4] font-medium'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon
+                          className={`w-[18px] h-[18px] shrink-0 ${
+                            active ? 'text-[#1967D2]' : 'text-[#5F6368]'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {'meta' in item && (
+                        <span className={`text-[11px] tabular-nums shrink-0 ${item.metaClass}`}>
+                          {item.meta}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Zone & Period Filter Card */}
+              <div className="pt-4 border-t border-[#E8EAED] px-1 space-y-3">
+                <p className="px-2 text-[11px] font-medium text-[#5F6368]">
+                  Filter Lokasi &amp; Periode
+                </p>
+
+                <div>
+                  <label
+                    htmlFor="filter-zone"
+                    className="block px-2 text-[11px] text-[#5F6368] mb-1"
+                  >
+                    Zona / STA Proyek
+                  </label>
+                  <select
+                    id="filter-zone"
+                    value={currentZone}
+                    onChange={(e) => setCurrentZone(e.target.value as ZoneKey)}
+                    aria-label="Pilih Zona Proyek Konstruksi Tol"
+                    className="w-full bg-[#F8F9FA] border border-[#DADCE0] hover:border-[#BDC1C6] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8] transition cursor-pointer"
+                  >
+                    <option value="ALL">Semua Zona Proyek Tol</option>
+                    <option value="EARTHWORK">STA 12+400 – Earthwork</option>
+                    <option value="BRIDGE">STA 15+800 – Jembatan &amp; Girder</option>
+                    <option value="PLANT">Batching Plant &amp; Workshop</option>
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between px-2 mb-1.5">
+                    <label
+                      htmlFor={periodMode === 'MONTHLY' ? 'filter-period' : 'filter-year'}
+                      className="text-[11px] text-[#5F6368]"
+                    >
+                      {periodMode === 'MONTHLY' ? 'Bulan' : 'Tahun'}
+                    </label>
+                    <div className="inline-flex bg-[#F1F3F4] p-0.5 rounded-full text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setPeriodMode('MONTHLY')}
+                        className={`px-2.5 py-0.5 rounded-full font-medium transition cursor-pointer ${
+                          periodMode === 'MONTHLY'
+                            ? 'bg-white text-[#1967D2] shadow-xs'
+                            : 'text-[#5F6368] hover:text-[#202124]'
+                        }`}
+                      >
+                        Bulanan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPeriodMode('YEARLY')}
+                        className={`px-2.5 py-0.5 rounded-full font-medium transition cursor-pointer ${
+                          periodMode === 'YEARLY'
+                            ? 'bg-white text-[#1967D2] shadow-xs'
+                            : 'text-[#5F6368] hover:text-[#202124]'
+                        }`}
+                      >
+                        Tahunan
+                      </button>
+                    </div>
+                  </div>
+
+                  {periodMode === 'MONTHLY' ? (
+                    <input
+                      type="month"
+                      id="filter-period"
+                      value={currentPeriod}
+                      onChange={handleMonthInputChange}
+                      placeholder="YYYY-MM"
+                      aria-label="Pilih Bulan Kalender"
+                      className="w-full bg-[#F8F9FA] border border-[#DADCE0] hover:border-[#BDC1C6] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8] transition cursor-pointer"
+                    />
+                  ) : (
+                    <select
+                      id="filter-year"
+                      value={currentYear}
+                      onChange={(e) => setCurrentYear(e.target.value)}
+                      aria-label="Pilih Tahun Kalender"
+                      className="w-full bg-[#F8F9FA] border border-[#DADCE0] hover:border-[#BDC1C6] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8] transition cursor-pointer"
+                    >
+                      <option value="2026">Tahun 2026 (Full Year)</option>
+                      <option value="2025">Tahun 2025 (Full Year)</option>
+                      <option value="2024">Tahun 2024 (Full Year)</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {/* Secondary Quick Actions (Hidden in Read-Only Guest Mode) */}
+              {!isReadOnly && (
+                <div className="pt-4 border-t border-[#E8EAED] space-y-1">
+                  <p className="px-3 text-[11px] font-medium text-[#5F6368] mb-1">Aksi Cepat</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportModalOpen(true);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4 text-[#E37400] shrink-0" />
+                    <span>Inspeksi + Foto Bukti</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAparFormOpen(true);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                  >
+                    <Flame className="w-4 h-4 text-[#D93025] shrink-0" />
+                    <span>Tambah Unit APAR</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setK3DocFormOpen(true);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                  >
+                    <FilePlus2 className="w-4 h-4 text-[#1967D2] shrink-0" />
+                    <span>Tambah Dokumen K3</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmployeeFormOpen(true);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4 text-[#1E8E3E] shrink-0" />
+                    <span>Tambah Karyawan &amp; SIO</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCloudSettingsOpen(true);
+                      setMobileSidebarOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Cloud className="w-4 h-4 text-[#1A73E8] shrink-0" />
+                      <span className="truncate">Ekspor Google Sheets</span>
+                    </span>
+                    <span className={`text-[10px] font-semibold shrink-0 ${sheetsIndicatorColor}`}>
+                      {googleSheetsApiUrl ? 'Aktif' : 'Opsional'}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Account / Guest Profile Footer */}
+            <div className="p-3.5 border-t border-[#E8EAED] bg-white shrink-0 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                {user?.photoURL && !avatarLoadError ? (
+                  <img
+                    src={user.photoURL}
+                    alt={accountDisplayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarLoadError(true)}
+                    className="w-9 h-9 rounded-full object-cover border border-[#DADCE0] shrink-0"
+                  />
+                ) : (
+                  <div
+                    className={`w-9 h-9 rounded-full font-display text-xs font-semibold flex items-center justify-center shrink-0 ${
+                      isGuest
+                        ? 'bg-[#F1F3F4] text-[#5F6368]'
+                        : 'bg-[#E8F0FE] text-[#1967D2]'
+                    }`}
+                  >
+                    {accountInitials}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-[#202124] truncate">
+                    {accountDisplayName}
+                  </p>
+                  <p className="text-[11px] text-[#5F6368] truncate">{accountSubtitle}</p>
+                </div>
+                {isGuest ? (
+                  <button
+                    type="button"
+                    onClick={handleExitGuestMode}
+                    title="Masuk dengan akun HSE"
+                    className="p-2 rounded-full text-[#1A73E8] hover:bg-[#E8F0FE] transition cursor-pointer shrink-0"
+                    aria-label="Masuk Akun"
+                  >
+                    <LogIn className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    title="Keluar dari akun"
+                    className="p-2 rounded-full text-[#5F6368] hover:text-[#D93025] hover:bg-[#FCE8E6] transition cursor-pointer shrink-0"
+                    aria-label="Keluar"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-[#5F6368] px-1 pt-2 border-t border-[#F1F3F4]">
+                SMK3 PP 50/2012 · ISO 45001
+              </p>
+            </div>
+          </aside>
+
+          {/* Main Content Shell */}
+          <div className="flex-1 lg:pl-[272px] min-w-0 flex flex-col">
+            {/* Minimal Sticky Google Top App Bar */}
+            <header className="sticky top-0 z-30 bg-[#F8F9FA]/92 backdrop-blur-md border-b border-[#E8EAED]">
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobileSidebarOpen(true)}
+                    className="lg:hidden p-2 rounded-full text-[#5F6368] hover:bg-[#E8EAED] cursor-pointer shrink-0"
+                    aria-label="Buka Menu Sidebar"
+                  >
+                    <Menu className="w-5 h-5" />
+                  </button>
+
+                  <div className="min-w-0">
+                    <h1 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#202124] truncate">
+                      HSE Departemen PT. DMT
+                    </h1>
+                    <p className="hidden sm:block text-[11px] text-[#5F6368] truncate">
+                      {zoneLabels[currentZone]} ·{' '}
+                      {periodMode === 'YEARLY'
+                        ? `Rekap Tahun ${currentYear}`
+                        : formatMonthLabel(currentPeriod)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {isGuest ? (
+                    <>
+                      <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#5F6368] px-2">
+                        <Eye className="w-3.5 h-3.5 text-[#5F6368]" />
+                        <span>Mode Tamu · Hanya Lihat</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleExitGuestMode}
+                        className="inline-flex items-center gap-1.5 bg-[#1A73E8] hover:bg-[#1765CC] text-white px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        <span>Masuk Akun</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCloudSettingsOpen(true)}
+                        className="inline-flex items-center gap-2 bg-white hover:bg-[#F1F3F4] border border-[#DADCE0] px-3.5 py-1.5 rounded-full text-xs font-medium text-[#3C4043] transition cursor-pointer whitespace-nowrap"
+                      >
+                        <Database className={`w-3.5 h-3.5 ${sheetsIndicatorColor}`} />
+                        <span className="hidden sm:inline">{sheetsStatusLabel}</span>
+                        <span className="sm:hidden">Cloud</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="inline-flex items-center gap-1.5 bg-white hover:bg-[#FCE8E6] hover:text-[#B3261E] hover:border-[#F6AEA9] border border-[#DADCE0] px-3.5 py-1.5 rounded-full text-xs font-medium text-[#5F6368] transition cursor-pointer whitespace-nowrap"
+                        title="Keluar dari akun"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Keluar</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </header>
+
+            {/* Main Container */}
+            <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-7 w-full flex-1">
+              {/* Context Summary & Reset Action */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#5F6368]">
+                  Menampilkan data K3 untuk{' '}
+                  <strong className="font-medium text-[#202124]">{zoneLabels[currentZone]}</strong>{' '}
+                  ·{' '}
+                  {periodMode === 'YEARLY' ? (
+                    <strong className="font-medium text-[#202124]">
+                      Tahun {currentYear} (Rekap Tahunan)
+                    </strong>
+                  ) : (
+                    <strong className="font-medium text-[#202124]">
+                      {formatMonthLabel(currentPeriod)}
+                    </strong>
+                  )}
+                </p>
+                {isReadOnly ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#5F6368]">
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Pratinjau simulasi (akses lihat saja)</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResetSimulation}
+                    disabled={isResetting}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5F6368] hover:text-[#1A73E8] transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  >
+                    <RotateCcw className={`w-3.5 h-3.5 ${isResetting ? 'animate-spin' : ''}`} />
+                    <span>{isResetting ? 'Mengatur ulang...' : 'Atur ulang data simulasi'}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* 0. Beranda (Clean Default Home View) */}
+              {showHome && (
+                <HomeDashboard
+                  userName={accountDisplayName}
+                  currentZone={currentZone}
+                  periodLabel={periodDisplayLabel}
+                  stats={computedStats}
+                  capaItems={capaItems}
+                  aparItems={aparItems}
+                  k3Docs={k3Docs}
+                  employees={employeesData}
+                  isReadOnly={isReadOnly}
+                  onNavigate={handleSelectModule}
+                  onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
+                  onOpenAparModal={() => !isReadOnly && setAparFormOpen(true)}
+                  onOpenK3DocModal={() => !isReadOnly && setK3DocFormOpen(true)}
+                  onOpenEmployeeModal={() => !isReadOnly && setEmployeeFormOpen(true)}
+                  onOpenCapaLightbox={(id) => setLightboxItemId(id)}
+                />
+              )}
+
+              {/* 1. Four Google Material 3 KPI Cards (KPI & Grafik Tab) */}
+              {showOverview && (
+                <section
+                  aria-label="Metrik Utama K3 Proyek Jalan Tol"
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
+                >
+                  {/* KPI 1: Safe Man-Hours */}
+                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#5F6368]">
+                        Safe Man-Hours Proyek
+                      </span>
+                      <div className="w-8 h-8 rounded-full bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
+                        <Clock className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="my-3.5">
+                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
+                        {computedStats.manhours.toLocaleString('id-ID')}
+                      </div>
+                      <p className="text-xs text-[#5F6368] mt-1">
+                        Jam kerja selamat staf &amp; pekerja lapangan
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#1E8E3E]">0 LTI · Zero Fatality</span>
+                      <span className="text-[#5F6368]">Target</span>
+                    </div>
+                  </div>
+
+                  {/* KPI 2: TRIR & LTIFR */}
+                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#5F6368]">TRIR &amp; LTIFR</span>
+                      <div className="w-8 h-8 rounded-full bg-[#E6F4EA] text-[#1E8E3E] flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="my-3.5">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
+                          {computedStats.trir.toFixed(2)}
+                        </span>
+                        <span className="text-[#DADCE0]">/</span>
+                        <span className="font-display text-xl font-medium text-[#5F6368] tabular-nums">
+                          {computedStats.ltifr.toFixed(2)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#5F6368] mt-1">
+                        0 Kecelakaan Kerja Berat (Recordable)
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#1E8E3E]">Zero Accident</span>
+                      <span className="text-[#5F6368]">SMK3 PP 50</span>
+                    </div>
+                  </div>
+
+                  {/* KPI 3: CAPA Closure Rate */}
+                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#5F6368]">
+                        Inspeksi K3 &amp; CAPA
+                      </span>
+                      <div className="w-8 h-8 rounded-full bg-[#FEF7E0] text-[#E37400] flex items-center justify-center shrink-0">
+                        <ClipboardCheck className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="my-3.5">
+                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
+                        {zoneCapaStats.rate.toFixed(1).replace('.', ',')}%
+                      </div>
+                      <p className="text-xs text-[#5F6368] mt-1 tabular-nums">
+                        {zoneCapaStats.closedCount} dari {zoneCapaStats.totalCount} temuan lapangan
+                        ditutup
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-[#F1F3F4]">
+                      <div className="w-full bg-[#F1F3F4] rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className="bg-[#1A73E8] h-1.5 rounded-full transition-all duration-300"
+                          style={{ width: `${zoneCapaStats.rate}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KPI 4: APD, PTW & SIO Compliance */}
+                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#5F6368]">
+                        Kepatuhan APD &amp; SIO
+                      </span>
+                      <div className="w-8 h-8 rounded-full bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
+                        <Truck className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="my-3.5">
+                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
+                        {computedStats.compliance.toFixed(1).replace('.', ',')}%
+                      </div>
+                      <p className="text-xs text-[#5F6368] mt-1">
+                        Excavator, Vibro Roller, Crane &amp; Mixer Truck
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#1E8E3E]">100% Berlisensi</span>
+                      <span className="text-[#5F6368]">P2H Rutin</span>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* 2. Interactive Chart.js Graphs */}
+              <ChartsSection stats={computedStats} visible={showOverview} />
+
+              {/* 3. CAPA Inspection Log */}
+              {showCapa && (
+                <CapaTable
+                  items={capaItems}
+                  currentZone={currentZone}
+                  currentFilter={currentCapaFilter}
+                  isReadOnly={isReadOnly}
+                  onFilterChange={setCurrentCapaFilter}
+                  onToggleStatus={handleToggleCapaStatus}
+                  onOpenLightbox={(id) => setLightboxItemId(id)}
+                  onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
+                />
+              )}
+
+              {/* 4. APAR Checklist & Expiry/Maintenance Countdown */}
+              {showApar && (
+                <AparSection
+                  items={aparItems}
+                  currentZone={currentZone}
+                  defaultInspector={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
+                  isReadOnly={isReadOnly}
+                  onOpenAddModal={() => !isReadOnly && setAparFormOpen(true)}
+                  onSaveInspection={handleSaveAparInspection}
+                />
+              )}
+
+              {/* 5. Dokumen & Administrasi K3 (JSA, PTW, Checklist, HIRADC, SOP, TBM) */}
+              {showDocs && (
+                <K3DocumentsSection
+                  documents={k3Docs}
+                  currentZone={currentZone}
+                  isReadOnly={isReadOnly}
+                  onOpenAddModal={() => !isReadOnly && setK3DocFormOpen(true)}
+                  onOpenDetailModal={(docNum) => setDetailK3DocNumber(docNum)}
+                  onUploadAttachment={handleUpdateK3DocAttachment}
+                  onNotify={showToast}
+                />
+              )}
+
+              {/* 6. Employee Database & K3 Certifications */}
+              {showEmployees && (
+                <EmployeeTable
+                  employees={employeesData}
+                  currentZone={currentZone}
+                  isReadOnly={isReadOnly}
+                  onOpenAddModal={() => !isReadOnly && setEmployeeFormOpen(true)}
+                  onOpenDetailModal={(nrp) => setDetailEmployeeNrp(nrp)}
+                />
+              )}
+            </main>
+
+            {/* Clean Footer */}
+            <footer className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 mt-4 border-t border-[#E8EAED] w-full">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5F6368]">
+                <p>
+                  HSE Workspace — Proyek Konstruksi Jalan Tol PT. Daya Mulia Turangga (PT. DMT).
+                </p>
+                <p>SMK3 PP No. 50/2012 · Permenaker K3 Konstruksi · ISO 45001:2018</p>
+              </div>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      {/* Modals */}
+      {!isReadOnly && (
+        <ReportModal
+          isOpen={reportModalOpen}
+          currentZone={currentZone}
+          nextIdNumber={nextCapaNumber}
+          onClose={() => setReportModalOpen(false)}
+          onSubmit={handleAddCapa}
+          onNotify={showToast}
+        />
+      )}
+
+      {!isReadOnly && (
+        <AparFormModal
+          isOpen={aparFormOpen}
+          currentZone={currentZone}
+          defaultInspector={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
+          nextSequenceNumber={nextAparNumber}
+          onClose={() => setAparFormOpen(false)}
+          onSubmit={handleAddApar}
+          onNotify={showToast}
+        />
+      )}
+
+      {!isReadOnly && (
+        <K3DocumentFormModal
+          isOpen={k3DocFormOpen}
+          currentZone={currentZone}
+          defaultPreparedBy={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
+          nextSequenceNumber={nextK3DocNumber}
+          onClose={() => setK3DocFormOpen(false)}
+          onSubmit={handleAddK3Doc}
+          onNotify={showToast}
+        />
+      )}
+
+      <K3DocumentDetailModal
+        documentItem={activeDetailK3Doc}
+        approverName={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
+        isReadOnly={isReadOnly}
+        onClose={() => setDetailK3DocNumber(null)}
+        onUpdateStatus={handleUpdateK3DocStatus}
+        onUploadAttachment={handleUpdateK3DocAttachment}
+        onDelete={handleDeleteK3Doc}
+        onNotify={showToast}
+      />
+
+      <PhotoLightboxModal
+        item={activeLightboxItem}
+        isReadOnly={isReadOnly}
+        onClose={() => setLightboxItemId(null)}
+        onUploadAfterPhoto={handleUploadAfterPhoto}
+        onNotify={showToast}
+      />
+
+      {!isReadOnly && (
+        <EmployeeFormModal
+          isOpen={employeeFormOpen}
+          nextSequenceNumber={nextEmployeeSequence}
+          onClose={() => setEmployeeFormOpen(false)}
+          onSubmit={handleAddEmployee}
+          onNotify={showToast}
+        />
+      )}
+
+      <EmployeeDetailModal
+        employee={activeDetailEmployee}
+        onClose={() => setDetailEmployeeNrp(null)}
+      />
+
+      {!isReadOnly && (
+        <CloudSettingsModal
+          isOpen={cloudSettingsOpen}
+          currentUrl={googleSheetsApiUrl}
+          syncState={cloudSyncState}
+          onClose={() => setCloudSettingsOpen(false)}
+          onSaveUrl={handleSaveCloudUrl}
+          onDisconnect={handleDisconnectCloud}
+          onNotify={showToast}
+        />
+      )}
+    </>
+  );
+}

@@ -1,0 +1,598 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated HSE administrator profile and workspace initialization state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name from Google account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified email address."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Profile avatar URL."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Whether initial simulation HSE data has been seeded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "seeded", "createdAt", "updatedAt"]
+    },
+    "CapaRecord": {
+      "title": "CapaRecord",
+      "description": "HSE field inspection finding and Corrective/Preventive Action (CAPA) record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "CAPA identifier (e.g., DMT-HSE-01)."
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Short display date of inspection."
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["EARTHWORK", "BRIDGE", "PLANT"],
+          "maxLength": 20,
+          "description": "Normalized project zone key."
+        },
+        "zoneLabel": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Custom or descriptive STA location label."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Unsafe Condition", "Unsafe Act", "Near Miss"],
+          "maxLength": 32,
+          "description": "Finding classification."
+        },
+        "hazard": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Toll construction hazard category."
+        },
+        "desc": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Field finding description."
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Corrective and preventive action plan."
+        },
+        "pic": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Person in charge."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "CLOSED"],
+          "maxLength": 16,
+          "description": "Verification status."
+        },
+        "beforePhoto": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Compressed Before photo data URL or Drive URL."
+        },
+        "afterPhoto": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Compressed After verification photo data URL or Drive URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "date",
+        "zone",
+        "zoneLabel",
+        "type",
+        "hazard",
+        "desc",
+        "action",
+        "pic",
+        "status",
+        "beforePhoto",
+        "afterPhoto",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeRecord": {
+      "title": "EmployeeRecord",
+      "description": "Project personnel dossier, legal documents (KTP/KK/KITAS), and K3/SIO certifications.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "nrp": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Employee registration number."
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "birthPlace": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "gender": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nationality": {
+          "type": "string",
+          "enum": ["WNI", "WNA"],
+          "maxLength": 10
+        },
+        "bloodType": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "religion": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "maritalStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "spouseName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "children": {
+          "type": "array",
+          "description": "List of up to 10 dependent children."
+        },
+        "emergencyName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "emergencyPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "bpjs": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "education": {
+          "type": "object",
+          "description": "Last education record map (level, school, major, year)."
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["ALL", "EARTHWORK", "BRIDGE", "PLANT"],
+          "maxLength": 20
+        },
+        "employmentStatus": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "joinDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "supervisor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "docs": {
+          "type": "object",
+          "description": "Legal document numbers and compressed scan attachments (KTP/KK/KITAS)."
+        },
+        "photo": {
+          "type": "string",
+          "maxLength": 180000
+        },
+        "certifications": {
+          "type": "array",
+          "description": "List of up to 15 K3/SIO certifications."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "nrp",
+        "fullName",
+        "birthPlace",
+        "birthDate",
+        "gender",
+        "phone",
+        "email",
+        "nationality",
+        "bloodType",
+        "religion",
+        "maritalStatus",
+        "spouseName",
+        "children",
+        "emergencyName",
+        "emergencyPhone",
+        "bpjs",
+        "address",
+        "education",
+        "role",
+        "department",
+        "zone",
+        "employmentStatus",
+        "joinDate",
+        "supervisor",
+        "docs",
+        "photo",
+        "certifications",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceStats": {
+      "title": "WorkspaceStats",
+      "description": "Aggregated zone KPI and chart trend statistics for the user workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "zones": {
+          "type": "object",
+          "description": "Map of ALL, EARTHWORK, BRIDGE, PLANT KPI and chart metrics."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "zones", "createdAt", "updatedAt"]
+    },
+    "AparRecord": {
+      "title": "AparRecord",
+      "description": "Fire extinguisher (APAR) unit location, 6-point inspection checklist, expiry date, and maintenance schedule.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique APAR unit code (e.g., APAR-EW-01)."
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["EARTHWORK", "BRIDGE", "PLANT"],
+          "maxLength": 20,
+          "description": "Project zone key."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Specific placement location in the toll construction zone."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Dry Chemical Powder", "CO2", "Foam AFFF", "Clean Agent"],
+          "maxLength": 40,
+          "description": "Extinguishing media type."
+        },
+        "capacity": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Cylinder capacity (e.g., 6 kg)."
+        },
+        "expiryDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "ISO date YYYY-MM-DD when APAR media/hydrotest expires."
+        },
+        "nextMaintenanceDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "ISO date YYYY-MM-DD of next scheduled routine inspection."
+        },
+        "lastCheckedDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "ISO date YYYY-MM-DD of last checklist inspection."
+        },
+        "inspector": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Name of HSE inspector who last checked the unit."
+        },
+        "checklist": {
+          "type": "object",
+          "description": "6-point boolean checklist map (pressureOk, pinSealOk, hoseNozzleOk, bodyCylinderOk, accessClearOk, powderNotClumpedOk)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Field condition notes or refill/maintenance remarks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "zone",
+        "location",
+        "type",
+        "capacity",
+        "expiryDate",
+        "nextMaintenanceDate",
+        "lastCheckedDate",
+        "inspector",
+        "checklist",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "K3DocumentRecord": {
+      "title": "K3DocumentRecord",
+      "description": "HSE K3 operational document record including JSA, Permit to Work (PTW), Checklists, HIRADC, SOP, and TBM/Emergency docs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "docNumber": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique K3 document number (e.g., JSA-DMT-001, PTW-DMT-012)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["JSA", "PTW", "CHECKLIST", "HIRADC", "SOP", "TBM"],
+          "maxLength": 20,
+          "description": "K3 document classification."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Document title."
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["ALL", "EARTHWORK", "BRIDGE", "PLANT"],
+          "maxLength": 20,
+          "description": "Project zone key."
+        },
+        "workLocation": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Specific STA or facility work location."
+        },
+        "revision": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Document revision code (e.g., Rev. 01)."
+        },
+        "issueDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "ISO date YYYY-MM-DD of issuance."
+        },
+        "validUntil": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional ISO date YYYY-MM-DD of validity expiry."
+        },
+        "preparedBy": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Person who prepared the document."
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Person who approved/signed off the document."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "REVIEW", "EXPIRED"],
+          "maxLength": 16,
+          "description": "Document lifecycle status."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Scope, key hazards, and required PPE summary."
+        },
+        "keyControls": {
+          "type": "array",
+          "description": "Up to 10 key hazard controls or checklist verification items."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Optional uploaded attachment filename."
+        },
+        "fileData": {
+          "type": "string",
+          "maxLength": 700000,
+          "description": "Optional compressed image, PDF, Word, Excel, CSV, or TXT data URL (up to ~500 KB raw file)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "docNumber",
+        "category",
+        "title",
+        "zone",
+        "workLocation",
+        "revision",
+        "issueDate",
+        "validUntil",
+        "preparedBy",
+        "approvedBy",
+        "status",
+        "summary",
+        "keyControls",
+        "fileName",
+        "fileData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator allowlist entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/users/{userId}/capa/{capaId}": {
+      "schema": { "$ref": "#/entities/CapaRecord" },
+      "description": "User-scoped HSE CAPA inspection findings."
+    },
+    "/users/{userId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/EmployeeRecord" },
+      "description": "User-scoped employee dossiers and K3/SIO certifications."
+    },
+    "/users/{userId}/stats/{statId}": {
+      "schema": { "$ref": "#/entities/WorkspaceStats" },
+      "description": "User-scoped KPI and chart trend statistics."
+    },
+    "/users/{userId}/apar/{aparId}": {
+      "schema": { "$ref": "#/entities/AparRecord" },
+      "description": "User-scoped APAR fire extinguisher checklist, location, and expiry/maintenance records."
+    },
+    "/users/{userId}/k3docs/{docId}": {
+      "schema": { "$ref": "#/entities/K3DocumentRecord" },
+      "description": "User-scoped K3 operational documents (JSA, PTW, Checklists, HIRADC, SOP, TBM)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin membership registry."
+    }
+  }
+}
