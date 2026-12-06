@@ -311,16 +311,19 @@ service cloud.firestore {
     }
 
     function isValidK3DocumentRecord(data, userId, docId) {
+      // Model baru yang simpel: jenis (template/arsip), kategori, judul,
+      // deskripsi singkat, dan berkas. Field lama (nomor revisi, tanggal,
+      // penyusun, status, dsb.) tidak lagi wajib — dokumen lama yang masih
+      // menyimpannya tetap lolos selama isinya valid bila ada.
       return data.keys().hasAll([
-          'ownerId', 'docNumber', 'category', 'title', 'zone', 'workLocation',
-          'revision', 'issueDate', 'validUntil', 'preparedBy', 'approvedBy',
-          'status', 'summary', 'keyControls', 'fileName', 'fileData',
-          'createdAt', 'updatedAt'
+          'ownerId', 'docNumber', 'category', 'title', 'zone',
+          'fileName', 'fileData', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'ownerId', 'docNumber', 'category', 'title', 'zone', 'workLocation',
-          'revision', 'issueDate', 'validUntil', 'preparedBy', 'approvedBy',
-          'status', 'summary', 'keyControls', 'fileName', 'fileData',
+          'ownerId', 'docNumber', 'kind', 'category', 'title', 'zone',
+          'description', 'fileName', 'fileData',
+          'workLocation', 'revision', 'issueDate', 'validUntil',
+          'preparedBy', 'approvedBy', 'status', 'summary', 'keyControls',
           'createdAt', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
@@ -328,15 +331,17 @@ service cloud.firestore {
         data.category is string && data.category.size() <= 20 && data.category in ['JSA', 'PTW', 'CHECKLIST', 'HIRADC', 'SOP', 'TBM'] &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
         data.zone is string && data.zone.size() <= 20 && data.zone in ['ALL', 'EARTHWORK', 'BRIDGE', 'PLANT'] &&
-        data.workLocation is string && data.workLocation.size() <= 140 &&
-        data.revision is string && data.revision.size() <= 20 &&
-        data.issueDate is string && data.issueDate.size() >= 1 && data.issueDate.size() <= 20 &&
-        data.validUntil is string && data.validUntil.size() <= 20 &&
-        data.preparedBy is string && data.preparedBy.size() >= 1 && data.preparedBy.size() <= 120 &&
-        data.approvedBy is string && data.approvedBy.size() <= 120 &&
-        data.status is string && data.status.size() <= 16 && data.status in ['ACTIVE', 'REVIEW', 'EXPIRED'] &&
-        data.summary is string && data.summary.size() <= 600 &&
-        isValidK3DocControlsList(data.keyControls) &&
+        (!('kind' in data.keys()) || (data.kind is string && data.kind in ['TEMPLATE', 'ARCHIVE'])) &&
+        (!('description' in data.keys()) || (data.description is string && data.description.size() <= 600)) &&
+        (!('workLocation' in data.keys()) || (data.workLocation is string && data.workLocation.size() <= 140)) &&
+        (!('revision' in data.keys()) || (data.revision is string && data.revision.size() <= 20)) &&
+        (!('issueDate' in data.keys()) || (data.issueDate is string && data.issueDate.size() <= 20)) &&
+        (!('validUntil' in data.keys()) || (data.validUntil is string && data.validUntil.size() <= 20)) &&
+        (!('preparedBy' in data.keys()) || (data.preparedBy is string && data.preparedBy.size() <= 120)) &&
+        (!('approvedBy' in data.keys()) || (data.approvedBy is string && data.approvedBy.size() <= 120)) &&
+        (!('status' in data.keys()) || (data.status is string && data.status in ['ACTIVE', 'REVIEW', 'EXPIRED'])) &&
+        (!('summary' in data.keys()) || (data.summary is string && data.summary.size() <= 600)) &&
+        (!('keyControls' in data.keys()) || isValidK3DocControlsList(data.keyControls)) &&
         data.fileName is string && data.fileName.size() <= 140 &&
         data.fileData is string && data.fileData.size() <= 700000 &&
         data.createdAt is timestamp &&
@@ -593,17 +598,12 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           parentUserExists(userId) && (
-            // Action 1: Status approval, review toggle, or validity extension
+            // Action: Ubah isi dokumen (jenis, kategori, judul, deskripsi)
+            // atau ganti lampiran berkas
             ((isOwner(userId) || isAdmin()) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
-                'status', 'approvedBy', 'validUntil', 'revision', 'updatedAt'
-              ])) ||
-            // Action 2: Full document revision or attachment update
-            ((isOwner(userId) || isAdmin()) &&
-              incoming().diff(existing()).affectedKeys().hasOnly([
-                'category', 'title', 'zone', 'workLocation', 'revision', 'issueDate',
-                'validUntil', 'preparedBy', 'approvedBy', 'status', 'summary',
-                'keyControls', 'fileName', 'fileData', 'updatedAt'
+                'kind', 'category', 'title', 'zone', 'description',
+                'fileName', 'fileData', 'updatedAt'
               ]))
           );
 
