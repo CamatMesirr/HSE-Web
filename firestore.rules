@@ -328,7 +328,7 @@ service cloud.firestore {
         ]) &&
         data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
         data.docNumber is string && data.docNumber == docId && data.docNumber.size() >= 1 && data.docNumber.size() <= 40 && data.docNumber.matches('^[a-zA-Z0-9_\\-]+$') &&
-        data.category is string && data.category.size() <= 20 && data.category in ['JSA', 'PTW', 'CHECKLIST', 'HIRADC', 'SOP', 'TBM'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
         data.zone is string && data.zone.size() <= 20 && data.zone in ['ALL', 'EARTHWORK', 'BRIDGE', 'PLANT'] &&
         (!('kind' in data.keys()) || (data.kind is string && data.kind in ['TEMPLATE', 'ARCHIVE'])) &&
