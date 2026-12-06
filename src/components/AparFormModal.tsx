@@ -1,11 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
-import { addDaysIso, APAR_CHECKLIST_META, getTodayIsoDate } from '../data/initialData';
+import React, { useEffect, useRef, useState } from 'react';
+import { Camera, X } from 'lucide-react';
+import {
+  addDaysIso,
+  APAR_CHECKLIST_META,
+  compressImageFile,
+  getTodayIsoDate,
+  resolveZoneGroup,
+} from '../data/initialData';
 import type { AparChecklist, AparRecord, AparType, ZoneKey } from '../types/hse';
 
 interface AparFormModalProps {
   isOpen: boolean;
-  currentZone: ZoneKey;
   defaultInspector: string;
   nextSequenceNumber: number;
   onClose: () => void;
@@ -24,14 +29,12 @@ const DEFAULT_CHECKLIST: AparChecklist = {
 
 export const AparFormModal: React.FC<AparFormModalProps> = ({
   isOpen,
-  currentZone,
   defaultInspector,
   nextSequenceNumber,
   onClose,
   onSubmit,
   onNotify,
 }) => {
-  const [zone, setZone] = useState<Exclude<ZoneKey, 'ALL'>>('EARTHWORK');
   const [code, setCode] = useState('');
   const [location, setLocation] = useState('');
   const [type, setType] = useState<AparType>('Dry Chemical Powder');
@@ -42,15 +45,18 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
   const [notes, setNotes] = useState('');
   const [checklist, setChecklist] = useState<AparChecklist>({ ...DEFAULT_CHECKLIST });
   const [submitting, setSubmitting] = useState(false);
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [photoFileName, setPhotoFileName] = useState('');
+  const [photoMeta, setPhotoMeta] = useState('');
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     const today = getTodayIsoDate();
-    const initialZone: Exclude<ZoneKey, 'ALL'> =
-      currentZone === 'BRIDGE' || currentZone === 'PLANT' ? currentZone : 'EARTHWORK';
-    const prefix = initialZone === 'BRIDGE' ? 'BRG' : initialZone === 'PLANT' ? 'PLT' : 'EW';
-    setZone(initialZone);
-    setCode(`APAR-${prefix}-${String(nextSequenceNumber).padStart(2, '0')}`);
+    // Zona tidak lagi dipilih — diturunkan dari teks lokasi saat simpan.
+    setCode(`APAR-EW-${String(nextSequenceNumber).padStart(2, '0')}`);
     setLocation('');
     setType('Dry Chemical Powder');
     setCapacity('6 kg');
@@ -59,9 +65,47 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
     setInspector(defaultInspector || 'Tim HSE PT. DMT');
     setNotes('');
     setChecklist({ ...DEFAULT_CHECKLIST });
-  }, [isOpen, currentZone, defaultInspector, nextSequenceNumber]);
+    setPhotoDataUrl(null);
+    setPhotoFileName('');
+    setPhotoMeta('');
+    setIsDragOver(false);
+  }, [isOpen, defaultInspector, nextSequenceNumber]);
 
   if (!isOpen) return null;
+
+  const processSelectedPhoto = async (file: File) => {
+    try {
+      const compressed = await compressImageFile(file);
+      setPhotoDataUrl(compressed);
+      const sizeKb = Math.max(1, Math.round(file.size / 1024));
+      setPhotoFileName(file.name);
+      setPhotoMeta(`Ukuran asli ${sizeKb} KB — Terkompresi otomatis`);
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Format gambar tidak didukung.',
+        'info'
+      );
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processSelectedPhoto(file);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) processSelectedPhoto(file);
+  };
+
+  const clearPhoto = () => {
+    setPhotoDataUrl(null);
+    setPhotoFileName('');
+    setPhotoMeta('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,11 +118,19 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
       return;
     }
 
+    // Zona internal diturunkan dari teks lokasi (pola yang sama seperti temuan).
+    const zoneGroup: Exclude<ZoneKey, 'ALL'> = resolveZoneGroup(trimmedLocation);
+    const zonePrefix = zoneGroup === 'BRIDGE' ? 'BRG' : zoneGroup === 'PLANT' ? 'PLT' : 'EW';
+    // Bila kode masih memakai pola otomatis (APAR-EW/BRG/PLT-NN), samakan
+    // prefix-nya dengan zona hasil turunan lokasi; kode ketikan bebas dibiarkan.
+    const autoCode = trimmedCode.match(/^APAR-(EW|BRG|PLT)-(\d+)$/);
+    const finalCode = autoCode ? `APAR-${zonePrefix}-${autoCode[2]}` : trimmedCode;
+
     setSubmitting(true);
     try {
       await onSubmit({
-        code: trimmedCode,
-        zone,
+        code: finalCode,
+        zone: zoneGroup,
         location: trimmedLocation,
         type,
         capacity: capacity.trim() || '6 kg',
@@ -88,6 +140,7 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
         inspector: inspector.trim() || defaultInspector || 'Tim HSE PT. DMT',
         checklist,
         notes: notes.trim(),
+        photo: photoDataUrl,
       });
     } finally {
       setSubmitting(false);
@@ -126,38 +179,20 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="apar-code" className="block font-medium text-ink-2 mb-1">
-                Kode Unit APAR
-              </label>
-              <input
-                id="apar-code"
-                type="text"
-                required
-                maxLength={32}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="Contoh: APAR-EW-03"
-                className="w-full bg-paper border border-rule rounded-xl px-3.5 py-2.5 text-xs font-mono text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="apar-zone" className="block font-medium text-ink-2 mb-1">
-                Zona / STA Proyek
-              </label>
-              <select
-                id="apar-zone"
-                value={zone}
-                onChange={(e) => setZone(e.target.value as Exclude<ZoneKey, 'ALL'>)}
-                className="w-full bg-paper border border-rule rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent cursor-pointer"
-              >
-                <option value="EARTHWORK">STA 12+400 – Earthwork</option>
-                <option value="BRIDGE">STA 15+800 – Jembatan &amp; Girder</option>
-                <option value="PLANT">Batching Plant &amp; Workshop</option>
-              </select>
-            </div>
+          <div>
+            <label htmlFor="apar-code" className="block font-medium text-ink-2 mb-1">
+              Kode Unit APAR
+            </label>
+            <input
+              id="apar-code"
+              type="text"
+              required
+              maxLength={32}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Contoh: APAR-EW-03"
+              className="w-full bg-paper border border-rule rounded-xl px-3.5 py-2.5 text-xs font-mono text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
+            />
           </div>
 
           <div>
@@ -270,6 +305,80 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
                 className="w-full bg-paper border border-rule rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               />
             </div>
+          </div>
+
+          {/* Foto Unit APAR */}
+          <div>
+            <span className="block font-medium text-ink-2 mb-1">
+              Foto Unit APAR{' '}
+              <span className="text-muted font-normal">(Opsional — JPG/PNG/WebP)</span>
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+
+            {!photoDataUrl ? (
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(false);
+                }}
+                onDrop={handleDrop}
+                className={`border-2 border-dashed rounded-xl p-4 text-center transition cursor-pointer ${
+                  isDragOver
+                    ? 'border-accent bg-accent-soft/60'
+                    : 'border-rule hover:border-accent/60 bg-paper hover:bg-accent-soft/30'
+                }`}
+              >
+                <Camera className="w-4 h-4 text-accent-deep mx-auto" />
+                <p className="text-xs font-medium text-ink">
+                  Klik untuk pilih foto atau seret gambar ke sini
+                </p>
+                <p className="text-xs text-muted mt-0.5">
+                  Foto unit &amp; lokasi penempatannya — tampil sebagai thumbnail di daftar
+                </p>
+              </div>
+            ) : (
+              <div className="mt-2 bg-paper border border-rule rounded-xl p-3">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={photoDataUrl}
+                    alt="Pratinjau Foto Unit APAR"
+                    referrerPolicy="no-referrer"
+                    className="w-16 h-16 rounded-xl object-cover border border-rule shrink-0 bg-paper-2"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-ink truncate">{photoFileName}</p>
+                    <p className="text-xs text-green mt-0.5">{photoMeta}</p>
+                    <div className="flex items-center gap-3 mt-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="text-xs font-medium text-accent-deep hover:underline underline-offset-2 cursor-pointer"
+                      >
+                        Ganti Foto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearPhoto}
+                        className="text-xs font-medium text-danger hover:underline cursor-pointer"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pt-2 border-t border-paper-3 space-y-2.5">
