@@ -143,17 +143,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   return (
     <div className="space-y-7">
       {/* Ruled head strip: greeting and the four record actions */}
-      <section className="border-t-2 border-[#28221B] pt-5 pb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section className="border-t-2 border-ink pt-5 pb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-medium text-[#7A4A12]">
-            {zoneLabels[currentZone]} — {periodLabel}
-          </p>
-          <h2 className="font-display text-2xl sm:text-[26px] font-semibold text-[#28221B] [text-wrap:balance]">
+          <h2 className="text-2xl font-semibold text-ink [text-wrap:balance]">
             Halo, {firstName}. Berikut ringkasan keselamatan proyek hari ini.
           </h2>
-          <p className="text-xs sm:text-sm text-[#6E665C] leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted leading-relaxed">
             Pantau temuan CAPA terbuka, kesiapan unit APAR di lapangan, dan kepatuhan K3 proyek
             tol PT. Daya Mulia Turangga secara ringkas.
+          </p>
+          <p className="text-xs text-muted tabular-nums">
+            {zoneLabels[currentZone]} — {periodLabel}
           </p>
         </div>
 
@@ -162,7 +162,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenReportModal}
-              className="inline-flex items-center gap-2 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
               <Camera className="w-3.5 h-3.5" />
               <span>Catat Temuan</span>
@@ -170,23 +170,23 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenAparModal}
-              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-[#EDE6D6] text-[#28221B] border border-[#DDD5C2] px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
               <span>Tambah APAR</span>
             </button>
             <button
               type="button"
               onClick={onOpenK3DocModal}
-              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-[#EDE6D6] text-[#28221B] border border-[#DDD5C2] px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
               <span>Dokumen K3</span>
             </button>
             <button
               type="button"
               onClick={onOpenEmployeeModal}
-              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-[#EDE6D6] text-[#28221B] border border-[#DDD5C2] px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
-              <UserPlus className="w-3.5 h-3.5 text-[#2F7A4A]" />
+              <UserPlus className="w-3.5 h-3.5 text-green" />
               <span>Karyawan Baru</span>
             </button>
           </div>
@@ -204,22 +204,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             onClick={() => onNavigate('OVERVIEW')}
             className="text-left flex flex-col cursor-pointer"
           >
-            <span className="text-xs font-medium text-[#6E665C]">Safe Man-Hours</span>
+            <span className="text-xs font-medium text-muted">Safe Man-Hours</span>
             {realStats.manhours.manhours === null ? (
               <>
-                <span className="font-mono text-2xl sm:text-[28px] font-medium text-[#8A8172] tabular-nums my-2">
+                <span className="font-mono text-2xl font-medium text-muted tabular-nums my-2">
                   —
                 </span>
-                <span className="text-xs text-[#6E665C] tabular-nums">
+                <span className="text-xs text-muted tabular-nums">
                   Belum ada data man-hours periode ini
                 </span>
               </>
             ) : (
               <>
-                <span className="font-mono text-2xl sm:text-[28px] font-medium text-[#28221B] tabular-nums my-2">
+                <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
                   {realStats.manhours.manhours.toLocaleString('id-ID')}
                 </span>
-                <span className="text-xs text-[#6E665C] tabular-nums">
+                <span className="text-xs text-muted tabular-nums">
                   TRIR{' '}
                   {realStats.manhours.trir === null
                     ? '—'
@@ -229,7 +229,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </>
             )}
           </button>
-          <span className="pt-3 mt-3 border-t border-[#DDD5C2] flex items-center justify-between gap-2 text-xs text-[#7A4A12] font-medium">
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between gap-2 text-xs text-accent-deep font-medium">
             <button
               type="button"
               onClick={() => onNavigate('OVERVIEW')}
@@ -255,17 +255,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           onClick={() => onNavigate('CAPA')}
           className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
         >
-          <span className="text-xs font-medium text-[#6E665C]">Temuan CAPA</span>
-          <span className="font-mono text-2xl sm:text-[28px] font-medium text-[#28221B] tabular-nums my-2">
+          <span className="text-xs font-medium text-muted">Temuan CAPA</span>
+          <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
             {openCapaList.length}{' '}
-            <span className="text-sm font-medium text-[#6E665C]">Open</span>
+            <span className="text-sm font-medium text-muted">Open</span>
           </span>
-          <span className="text-xs text-[#6E665C] tabular-nums">
+          <span className="text-xs text-muted tabular-nums">
             {zoneCapa.length === 0
               ? 'Belum ada temuan pada periode ini'
               : `${capaRate.toFixed(1).replace('.', ',')}% dari ${zoneCapa.length} temuan ditutup`}
           </span>
-          <span className="pt-3 mt-3 border-t border-[#DDD5C2] flex items-center justify-between text-xs text-[#7A4A12] font-medium">
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between text-xs text-accent-deep font-medium">
             <span>Kelola Log CAPA</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </span>
@@ -276,19 +276,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           onClick={() => onNavigate('APAR')}
           className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
         >
-          <span className="text-xs font-medium text-[#6E665C]">Kesiapan APAR</span>
-          <span className="font-mono text-2xl sm:text-[28px] font-medium text-[#28221B] tabular-nums my-2">
+          <span className="text-xs font-medium text-muted">Kesiapan APAR</span>
+          <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
             {aparStats.ready}/{aparStats.total}{' '}
-            <span className="text-sm font-medium text-[#6E665C]">Siap</span>
+            <span className="text-sm font-medium text-muted">Siap</span>
           </span>
-          <span className="text-xs text-[#6E665C] tabular-nums">
+          <span className="text-xs text-muted tabular-nums">
             {aparStats.expired > 0
               ? `${aparStats.expired} kadaluarsa — ${aparStats.maintenance} maintenance`
               : aparStats.maintenance > 0
                 ? `${aparStats.maintenance} unit perlu perhatian`
                 : 'Seluruh unit aktif & terawat'}
           </span>
-          <span className="pt-3 mt-3 border-t border-[#DDD5C2] flex items-center justify-between text-xs text-[#7A4A12] font-medium">
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between text-xs text-accent-deep font-medium">
             <span>Buka Ceklist APAR</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </span>
@@ -299,17 +299,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           onClick={() => onNavigate('EMPLOYEES')}
           className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
         >
-          <span className="text-xs font-medium text-[#6E665C]">Personel &amp; SIO</span>
-          <span className="font-mono text-2xl sm:text-[28px] font-medium text-[#28221B] tabular-nums my-2">
+          <span className="text-xs font-medium text-muted">Personel &amp; SIO</span>
+          <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
             {zoneEmployees.length}{' '}
-            <span className="text-sm font-medium text-[#6E665C]">Personel</span>
+            <span className="text-sm font-medium text-muted">Personel</span>
           </span>
-          <span className="text-xs text-[#6E665C] tabular-nums">
+          <span className="text-xs text-muted tabular-nums">
             {expiringCertCount > 0
               ? `${expiringCertCount} sertifikat SIO segera berakhir`
               : 'Semua sertifikasi K3 aktif'}
           </span>
-          <span className="pt-3 mt-3 border-t border-[#DDD5C2] flex items-center justify-between text-xs text-[#7A4A12] font-medium">
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between text-xs text-accent-deep font-medium">
             <span>Lihat Data Karyawan</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </span>
@@ -320,20 +320,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       {charts}
 
       {/* The ledger first: open CAPA as a ruled table */}
-      <section className="bg-paper-2 rounded-[10px] border border-[#DDD5C2] overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#DDD5C2] flex items-center justify-between gap-3">
+      <section className="bg-paper-2 rounded-xl border border-rule overflow-hidden">
+        <div className="px-6 py-5 border-b border-rule flex items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-sm font-semibold text-[#28221B]">
+            <h3 className="text-sm font-semibold text-ink">
               Temuan CAPA Menunggu Tindak Lanjut
             </h3>
-            <p className="text-xs text-[#6E665C] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Prioritas penutupan temuan K3 lapangan dan unggah bukti After
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('CAPA')}
-            className="text-xs font-medium text-[#7A4A12] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+            className="text-xs font-medium text-accent-deep hover:underline cursor-pointer whitespace-nowrap shrink-0"
           >
             Semua CAPA
           </button>
@@ -341,20 +341,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
         {openCapaList.length === 0 ? (
           <div className="px-6 py-10 text-center space-y-2">
-            <ShieldCheck className="w-6 h-6 text-[#2F7A4A] mx-auto" />
+            <ShieldCheck className="w-6 h-6 text-green mx-auto" />
             {zoneCapa.length === 0 ? (
               <>
-                <p className="text-xs font-medium text-[#28221B]">
+                <p className="text-xs font-medium text-ink">
                   Belum ada temuan CAPA pada {zoneLabels[currentZone]} — {periodLabel}
                 </p>
-                <p className="text-xs text-[#6E665C]">
+                <p className="text-xs text-muted">
                   Catat temuan inspeksi lapangan pertama agar beranda terisi data nyata.
                 </p>
                 {!isReadOnly && (
                   <button
                     type="button"
                     onClick={onOpenReportModal}
-                    className="mt-2 inline-flex items-center gap-1.5 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <span>Catat Temuan</span>
@@ -363,10 +363,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </>
             ) : (
               <>
-                <p className="text-xs font-medium text-[#28221B]">
+                <p className="text-xs font-medium text-ink">
                   Semua temuan CAPA telah ditutup
                 </p>
-                <p className="text-xs text-[#6E665C]">
+                <p className="text-xs text-muted">
                   Pertahankan inspeksi rutin dan safety patrol di setiap zona STA.
                 </p>
               </>
@@ -376,7 +376,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-[#DDD5C2] text-xs font-medium text-[#6E665C]">
+                <tr className="border-b border-rule text-xs font-medium text-muted">
                   <th scope="col" className="px-6 py-3 font-medium">
                     ID
                   </th>
@@ -399,27 +399,27 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </thead>
               <tbody className="ruled">
                 {openCapaList.slice(0, 4).map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F6F1E7] transition-colors">
-                    <td className="px-6 py-4 font-mono font-medium text-xs text-[#28221B] whitespace-nowrap align-top">
+                  <tr key={item.id} className="hover:bg-paper transition-colors">
+                    <td className="px-6 py-4 font-mono font-medium text-xs text-ink whitespace-nowrap align-top">
                       {item.id}
                     </td>
-                    <td className="px-4 py-4 text-xs text-[#6E665C] tabular-nums whitespace-nowrap align-top">
+                    <td className="px-4 py-4 text-xs text-muted tabular-nums whitespace-nowrap align-top">
                       {item.date}
                     </td>
-                    <td className="px-4 py-4 text-xs text-[#8A6D1F] font-medium whitespace-nowrap align-top">
+                    <td className="px-4 py-4 text-xs text-warn font-medium whitespace-nowrap align-top">
                       {item.type}
                     </td>
-                    <td className="px-4 py-4 text-xs text-[#28221B] leading-relaxed align-top min-w-56">
+                    <td className="px-4 py-4 text-xs text-ink leading-relaxed align-top min-w-56">
                       {item.desc}
                     </td>
-                    <td className="px-4 py-4 text-xs text-[#6E665C] whitespace-nowrap align-top">
+                    <td className="px-4 py-4 text-xs text-muted whitespace-nowrap align-top">
                       {item.pic}
                     </td>
                     <td className="px-6 py-4 text-right align-top">
                       <button
                         type="button"
                         onClick={() => onOpenCapaLightbox(item.id)}
-                        className="px-3 h-8 rounded-md text-xs font-medium text-[#28221B] bg-[#DF7A2E] hover:bg-[#C96A1E] transition-transform cursor-pointer whitespace-nowrap"
+                        className="px-3 h-8 rounded-md text-xs font-medium text-ink bg-white border border-rule hover:bg-paper-3 transition cursor-pointer whitespace-nowrap"
                       >
                         {isReadOnly ? 'Lihat Foto' : 'Verifikasi'}
                       </button>
@@ -433,20 +433,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       </section>
 
       {/* APAR attention as a ruled table */}
-      <section className="bg-paper-2 rounded-[10px] border border-[#DDD5C2] overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#DDD5C2] flex items-center justify-between gap-3">
+      <section className="bg-paper-2 rounded-xl border border-rule overflow-hidden">
+        <div className="px-6 py-5 border-b border-rule flex items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-sm font-semibold text-[#28221B]">
+            <h3 className="text-sm font-semibold text-ink">
               Peringatan APAR &amp; Jadwal Maintenance
             </h3>
-            <p className="text-xs text-[#6E665C] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Unit yang mendekati kadaluarsa atau memerlukan inspeksi segera
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('APAR')}
-            className="text-xs font-medium text-[#7A4A12] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+            className="text-xs font-medium text-accent-deep hover:underline cursor-pointer whitespace-nowrap shrink-0"
           >
             Semua APAR
           </button>
@@ -454,20 +454,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
         {aparStats.attention.length === 0 ? (
           <div className="px-6 py-10 text-center space-y-2">
-            <CheckCircle2 className="w-6 h-6 text-[#2F7A4A] mx-auto" />
+            <CheckCircle2 className="w-6 h-6 text-green mx-auto" />
             {aparStats.total === 0 ? (
               <>
-                <p className="text-xs font-medium text-[#28221B]">
+                <p className="text-xs font-medium text-ink">
                   Belum ada unit APAR tercatat pada {zoneLabels[currentZone]}
                 </p>
-                <p className="text-xs text-[#6E665C]">
+                <p className="text-xs text-muted">
                   Tambahkan unit APAR beserta lokasi dan masa berlakunya.
                 </p>
                 {!isReadOnly && (
                   <button
                     type="button"
                     onClick={onOpenAparModal}
-                    className="mt-2 inline-flex items-center gap-1.5 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
                   >
                     <span>Tambah APAR</span>
                   </button>
@@ -475,10 +475,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </>
             ) : (
               <>
-                <p className="text-xs font-medium text-[#28221B]">
+                <p className="text-xs font-medium text-ink">
                   Seluruh APAR pada zona ini dalam kondisi siap pakai
                 </p>
-                <p className="text-xs text-[#6E665C]">
+                <p className="text-xs text-muted">
                   Tidak ada unit kadaluarsa maupun jadwal cek yang tertunda.
                 </p>
               </>
@@ -488,7 +488,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-[#DDD5C2] text-xs font-medium text-[#6E665C]">
+                <tr className="border-b border-rule text-xs font-medium text-muted">
                   <th scope="col" className="px-6 py-3 font-medium">
                     Kode
                   </th>
@@ -513,32 +513,32 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 {aparStats.attention.slice(0, 4).map(({ item, health }) => {
                   const isExpired = health.status === 'EXPIRED';
                   return (
-                    <tr key={item.code} className="hover:bg-[#F6F1E7] transition-colors">
-                      <td className="px-6 py-4 font-mono font-medium text-xs text-[#28221B] whitespace-nowrap align-top">
+                    <tr key={item.code} className="hover:bg-paper transition-colors">
+                      <td className="px-6 py-4 font-mono font-medium text-xs text-ink whitespace-nowrap align-top">
                         {item.code}
                       </td>
-                      <td className="px-4 py-4 text-xs text-[#6E665C] whitespace-nowrap align-top">
+                      <td className="px-4 py-4 text-xs text-muted whitespace-nowrap align-top">
                         {item.type} ({item.capacity})
                       </td>
-                      <td className="px-4 py-4 text-xs font-medium text-[#28221B] align-top">
+                      <td className="px-4 py-4 text-xs font-medium text-ink align-top">
                         {item.location}
                       </td>
-                      <td className="px-4 py-4 text-xs text-[#6E665C] tabular-nums whitespace-nowrap align-top">
+                      <td className="px-4 py-4 text-xs text-muted tabular-nums whitespace-nowrap align-top">
                         {health.passedChecks}/{health.totalChecks} OK
                       </td>
-                      <td className="px-4 py-4 text-xs text-[#6E665C] tabular-nums whitespace-nowrap align-top">
+                      <td className="px-4 py-4 text-xs text-muted tabular-nums whitespace-nowrap align-top">
                         {formatShortIdDate(item.expiryDate)}
                       </td>
                       <td className="px-6 py-4 text-right align-top">
                         <span
                           className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                            isExpired ? 'text-[#9E2B1E]' : 'text-[#8A6D1F]'
+                            isExpired ? 'text-danger' : 'text-warn'
                           }`}
                         >
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                           <span>{health.expiryCountdownLabel}</span>
                         </span>
-                        <span className="block text-[11px] text-[#6E665C] tabular-nums mt-1">
+                        <span className="block text-xs text-muted tabular-nums mt-1">
                           {health.maintenanceCountdownLabel}
                         </span>
                       </td>
@@ -552,16 +552,14 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       </section>
 
       {/* Compact Dokumen K3 Repository Strip */}
-      <section className="bg-paper-2 rounded-[10px] border border-[#DDD5C2] px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-paper-2 rounded-xl border border-rule px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-          <div className="w-10 h-10 rounded-md bg-[#FBE3C8] text-[#7A4A12] flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
+          <FileText className="w-5 h-5 text-accent-deep shrink-0" />
           <div className="min-w-0">
-            <h3 className="font-display text-sm font-semibold text-[#28221B]">
+            <h3 className="text-sm font-semibold text-ink">
               Dokumen &amp; Administrasi K3 (JSA, Izin Kerja, Checklist, HIRADC &amp; SOP)
             </h3>
-            <p className="text-xs text-[#6E665C] mt-0.5 tabular-nums">
+            <p className="text-xs text-muted mt-0.5 tabular-nums">
               {k3DocsSummary.total === 0
                 ? 'Belum ada dokumen K3 tercatat — tambah dokumen pertama.'
                 : `${k3DocsSummary.total} dokumen tercatat — ${k3DocsSummary.activeCount} aktif — ${k3DocsSummary.ptwJsaCount} JSA & PTW${
@@ -575,7 +573,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('DOCS')}
-          className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-md bg-[#FBE3C8] hover:bg-[#F6ECD2] text-[#28221B] text-xs font-medium transition-transform cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-md bg-white hover:bg-paper-3 text-ink border border-rule text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
         >
           <span>Buka Dokumen K3</span>
           <ArrowRight className="w-3.5 h-3.5" />
