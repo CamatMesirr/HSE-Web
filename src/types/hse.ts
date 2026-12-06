@@ -66,6 +66,8 @@ export interface AparRecord {
   inspector: string;
   checklist: AparChecklist;
   notes: string;
+  /** Foto unit APAR (data URL JPEG terkompresi). Opsional — unit lama tidak punya. */
+  photo?: string | null;
 }
 
 /** Kategori bahaya yang bisa dikelola pengguna (disimpan di Firestore settings). */
@@ -103,6 +105,8 @@ export interface TrendSeries {
   uc: number[];
   ua: number[];
   nm: number[];
+  /** Kecelakaan Kerja */
+  kk: number[];
 }
 
 export interface ManHoursSummary {
