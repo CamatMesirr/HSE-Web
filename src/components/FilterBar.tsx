@@ -24,7 +24,7 @@ const ZONE_OPTIONS: Array<{ value: ZoneKey; label: string }> = [
 const YEAR_OPTIONS = ['2026', '2025', '2024'];
 
 const selectClassName =
-  'w-full bg-[#F6F1E7] border border-[#DDD5C2] hover:border-[#C9BFA9] rounded-[10px] px-3 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E] transition cursor-pointer';
+  'w-full bg-paper border border-rule hover:border-rule-strong rounded-xl px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition cursor-pointer';
 
 /**
  * Kontrol filter lokasi & periode yang sama dipakai di sidebar (vertikal)
@@ -52,16 +52,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     <div
       className={
         isHorizontal
-          ? 'bg-paper-2 rounded-[10px] border border-[#DDD5C2] px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-end gap-4'
-          : 'pt-4 border-t border-[#DDD5C2] px-1 space-y-3'
+          ? 'bg-paper-2 rounded-xl border border-rule px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-end gap-4'
+          : 'pt-4 border-t border-rule px-1 space-y-3'
       }
     >
       {!isHorizontal && (
-        <p className="px-2 text-[11px] font-medium text-[#6E665C]">Filter Lokasi &amp; Periode</p>
+        <p className="px-2 text-xs font-medium text-muted">Filter Lokasi &amp; Periode</p>
       )}
 
       <div className={isHorizontal ? 'flex-1 min-w-52' : undefined}>
-        <label htmlFor={zoneId} className="block px-2 text-[11px] text-[#6E665C] mb-1">
+        <label htmlFor={zoneId} className="block px-2 text-xs text-muted mb-1">
           Zona / STA Proyek
         </label>
         <select
@@ -83,19 +83,19 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         <div className="flex items-center justify-between px-2 mb-1.5">
           <label
             htmlFor={periodMode === 'MONTHLY' ? periodId : yearId}
-            className="text-[11px] text-[#6E665C]"
+            className="text-xs text-muted"
           >
             {periodMode === 'MONTHLY' ? 'Bulan' : 'Tahun'}
           </label>
-          <div className="inline-flex bg-[#EDE6D6] p-0.5 rounded-md text-[11px]">
+          <div className="inline-flex bg-paper-3 p-0.5 rounded-md text-xs">
             <button
               type="button"
               onClick={() => onPeriodModeChange('MONTHLY')}
               aria-pressed={periodMode === 'MONTHLY'}
               className={`px-2.5 py-0.5 rounded-md font-medium transition cursor-pointer ${
                 periodMode === 'MONTHLY'
-                  ? 'bg-paper-2 text-[#7A4A12] shadow-xs'
-                  : 'text-[#6E665C] hover:text-[#28221B]'
+                  ? 'bg-white text-ink ring-1 ring-inset ring-rule'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               Bulanan
@@ -106,8 +106,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               aria-pressed={periodMode === 'YEARLY'}
               className={`px-2.5 py-0.5 rounded-md font-medium transition cursor-pointer ${
                 periodMode === 'YEARLY'
-                  ? 'bg-paper-2 text-[#7A4A12] shadow-xs'
-                  : 'text-[#6E665C] hover:text-[#28221B]'
+                  ? 'bg-white text-ink ring-1 ring-inset ring-rule'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               Tahunan
