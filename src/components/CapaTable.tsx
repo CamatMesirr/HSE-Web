@@ -90,7 +90,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
             <thead>
               <tr className="border-b border-paper-3 text-xs font-medium text-muted bg-paper">
                 <th className="py-3.5 pl-6 pr-3 whitespace-nowrap">ID &amp; Tanggal</th>
-                <th className="py-3.5 px-3 whitespace-nowrap">Zona / STA</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Lokasi</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Dokumentasi</th>
                 <th className="py-3.5 px-3">Temuan &amp; Tindakan Korektif</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Kategori</th>
@@ -241,7 +241,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
             Tidak ada catatan temuan pada filter ini
           </p>
           <p className="text-xs text-muted mt-1">
-            Ubah filter zona atau status untuk melihat temuan lainnya.
+            Ubah filter status atau catat temuan baru.
           </p>
           {!isReadOnly && (
             <button
