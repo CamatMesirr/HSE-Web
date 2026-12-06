@@ -1,1 +1,1 @@
-{"firestore":{"rules":"firestore.rules"},"hosting":{"ignore":["firebase.json","**/.*","**/node_modules/**"],"public":"dist","rewrites":[{"destination":"/index.html","source":"**"}],"site":"hse-dashboard"}}
+{"firestore":{"rules":"firestore.rules","database":"ai-studio-hsefieldlogk3por-bb0637e5-2ecf-4852-aa8a-62b4ea84842a"},"hosting":{"ignore":["firebase.json","**/.*","**/node_modules/**"],"public":"dist","rewrites":[{"destination":"/index.html","source":"**"}],"site":"hse-dashboard"}}
