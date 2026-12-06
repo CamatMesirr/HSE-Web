@@ -78,12 +78,12 @@ import {
   updateK3DocumentStatusInFirestore,
 } from './lib/hseFirestore';
 import {
+  computeHazardSlices,
   DEFAULT_HAZARD_CATEGORIES,
   sanitizeHazardCategories,
 } from './lib/hazardCategories';
 import {
   buildTrendSeries,
-  computeHazardSlices,
   computeSioCompliance,
   filterCapaByZoneAndPeriod,
   summarizeManHours,
