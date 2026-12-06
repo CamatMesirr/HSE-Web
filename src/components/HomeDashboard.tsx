@@ -555,7 +555,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           <FileText className="w-5 h-5 text-accent-deep shrink-0" />
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-ink">
-              Dokumen &amp; Administrasi K3 (JSA, Izin Kerja, Checklist, HIRADC &amp; SOP)
+              Dokumen &amp; Administrasi K3 (Template &amp; Arsip Dokumen)
             </h3>
             <p className="text-xs text-muted mt-0.5 tabular-nums">
               {k3DocsSummary.total === 0
