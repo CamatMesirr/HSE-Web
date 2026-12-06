@@ -8,6 +8,7 @@ import {
   resolveZoneGroup,
 } from '../data/initialData';
 import type { AparChecklist, AparRecord, AparType, ZoneKey } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface AparFormModalProps {
   isOpen: boolean;
@@ -71,7 +72,6 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
     setIsDragOver(false);
   }, [isOpen, defaultInspector, nextSequenceNumber]);
 
-  if (!isOpen) return null;
 
   const processSelectedPhoto = async (file: File) => {
     try {
@@ -148,16 +148,15 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
   };
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={isOpen}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-xl w-full overflow-hidden max-h-[92vh] flex flex-col"
+      labelledBy="apar-modal-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="apar-modal-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-xl w-full overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0 bg-paper">
           <div>
             <span className="text-xs font-medium text-danger">Inventaris Proteksi Kebakaran</span>
@@ -414,13 +413,12 @@ export const AparFormModal: React.FC<AparFormModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer disabled:opacity-50 active:scale-[0.98]"
             >
               {submitting ? 'Menyimpan...' : 'Simpan Unit APAR'}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
