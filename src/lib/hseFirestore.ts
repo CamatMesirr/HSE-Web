@@ -195,6 +195,7 @@ function buildAparPayload(ownerId: string, apar: AparRecord, includeCreatedAt: b
     inspector: clamp(apar.inspector, 120) || 'Tim HSE PT. DMT',
     checklist: sanitizeAparChecklist(apar.checklist),
     notes: clamp(apar.notes, 400),
+    photo: typeof apar.photo === 'string' ? apar.photo : '',
     updatedAt: serverTimestamp(),
   };
 
@@ -480,6 +481,7 @@ export function subscribeToWorkspaceData(
           inspector: String(data.inspector || ''),
           checklist: sanitizeAparChecklist(data.checklist),
           notes: String(data.notes || ''),
+          photo: typeof data.photo === 'string' ? data.photo : null,
         };
       });
       // Sort by soonest expiry date first so urgent units stay visible
@@ -784,51 +786,6 @@ export async function deleteK3DocumentInFirestore(uid: string, docNumber: string
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, docPath);
-  }
-}
-
-/**
- * Kosongkan seluruh isi ruang kerja (CAPA, karyawan, APAR, dokumen, man-hours,
- * kategori bahaya, dan stats simulasi lama bila masih ada). TIDAK mengisi
- * ulang data apa pun — ruang kerja kembali kosong untuk diisi data nyata.
- * Dipanggil hanya setelah konfirmasi eksplisit pengguna di UI.
- */
-export async function clearWorkspaceInFirestore(
-  uid: string,
-  existingCapaIds: string[],
-  existingEmployeeNrps: string[],
-  existingAparCodes: string[] = [],
-  existingK3DocNumbers: string[] = [],
-  existingManHoursIds: string[] = []
-): Promise<void> {
-  const basePath = `users/${uid}`;
-  try {
-    const deleteBatch = writeBatch(db);
-    for (const id of existingCapaIds) {
-      const safeId = sanitizeDocId(id, 'DMT-HSE', BLUEPRINT_LIMITS.MAX_CAPA_ID);
-      deleteBatch.delete(doc(db, 'users', uid, 'capa', safeId));
-    }
-    for (const nrp of existingEmployeeNrps) {
-      const safeNrp = sanitizeDocId(nrp, 'DMT-2026', BLUEPRINT_LIMITS.MAX_NRP);
-      deleteBatch.delete(doc(db, 'users', uid, 'employees', safeNrp));
-    }
-    for (const code of existingAparCodes) {
-      const safeCode = sanitizeDocId(code, 'APAR-DMT', BLUEPRINT_LIMITS.MAX_APAR_CODE);
-      deleteBatch.delete(doc(db, 'users', uid, 'apar', safeCode));
-    }
-    for (const docNum of existingK3DocNumbers) {
-      const safeNum = sanitizeDocId(docNum, 'K3-DMT', BLUEPRINT_LIMITS.MAX_K3DOC_NUMBER);
-      deleteBatch.delete(doc(db, 'users', uid, 'k3docs', safeNum));
-    }
-    for (const recordId of existingManHoursIds) {
-      const safeId = sanitizeDocId(recordId, 'MH', BLUEPRINT_LIMITS.MAX_ID);
-      deleteBatch.delete(doc(db, 'users', uid, 'manhours', safeId));
-    }
-    deleteBatch.delete(doc(db, 'users', uid, 'settings', 'hazardCategories'));
-    deleteBatch.delete(doc(db, 'users', uid, 'stats', 'default'));
-    await deleteBatch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, basePath);
   }
 }
 
