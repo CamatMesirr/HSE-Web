@@ -8,9 +8,12 @@ export type CertFilter = 'ALL' | 'ACTIVE' | 'EXPIRING';
 export type AparType = 'Dry Chemical Powder' | 'CO2' | 'Foam AFFF' | 'Clean Agent';
 export type AparStatus = 'READY' | 'MAINTENANCE' | 'EXPIRED';
 export type AparFilter = 'ALL' | 'ATTENTION' | 'EXPIRED' | 'READY';
-export type K3DocCategory = 'JSA' | 'PTW' | 'CHECKLIST' | 'HIRADC' | 'SOP' | 'TBM';
+// Jenis dokumen K3 diisi bebas oleh pengguna (teks manual). Enam jenis lama
+// (JSA, PTW, Checklist, HIRADC, SOP, TBM) hanya dipakai sebagai saran di
+// datalist form, bukan lagi daftar yang mengunci pilihan.
+export type K3DocCategory = string;
 export type K3DocStatus = 'ACTIVE' | 'REVIEW' | 'EXPIRED';
-export type K3DocCategoryFilter = 'ALL' | K3DocCategory;
+export type K3DocCategoryFilter = 'ALL' | string;
 export type K3DocStatusFilter = 'ALL' | K3DocStatus;
 export type CloudSyncState = 'idle' | 'syncing' | 'connected' | 'error';
 
