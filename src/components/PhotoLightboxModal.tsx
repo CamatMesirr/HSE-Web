@@ -6,6 +6,7 @@ import {
   shortZoneNames,
 } from '../data/initialData';
 import type { CapaItem } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface PhotoLightboxModalProps {
   item: CapaItem | null;
@@ -44,16 +45,15 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
   const displayZone = item.zoneLabel || shortZoneNames[item.zone] || item.zone;
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={!!item}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/55"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-2xl w-full overflow-hidden max-h-[92vh] flex flex-col"
+      labelledBy="lightbox-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/55"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lightbox-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-2xl w-full overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="font-mono text-xs font-semibold text-accent-deep shrink-0 tabular-nums">
@@ -201,7 +201,6 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
             Tutup
           </button>
         </div>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
