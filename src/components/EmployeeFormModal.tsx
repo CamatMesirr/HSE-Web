@@ -8,12 +8,12 @@ import {
   readDocumentFile,
 } from '../data/initialData';
 import type {
-import { ModalTransition } from './motion/modal-transition';
   EmployeeCertification,
   EmployeeChild,
   EmployeeRecord,
   ZoneKey,
 } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface EmployeeFormModalProps {
   isOpen: boolean;
