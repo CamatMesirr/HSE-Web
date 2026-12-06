@@ -265,7 +265,7 @@ function sanitizeHazardCategoryList(categories: HazardCategory[]): HazardCategor
     const label = clamp(category.label, BLUEPRINT_LIMITS.MAX_HAZARD_LABEL);
     const color = /^#[0-9A-Fa-f]{6}$/.test((category.color || '').trim())
       ? category.color.trim()
-      : '#8A8172';
+      : '#5A625C';
     if (!id || !label || seen.has(id)) continue;
     seen.add(id);
     cleaned.push({ id, label, color });
