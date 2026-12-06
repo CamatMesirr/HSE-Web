@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
-import { compressImageFile, getTodayIsoDate, resolveZoneGroup, zoneLabels } from '../data/initialData';
-import type { CapaItem, HazardCategory, ZoneKey } from '../types/hse';
+import { compressImageFile, getTodayIsoDate, resolveZoneGroup } from '../data/initialData';
+import type { CapaItem, HazardCategory } from '../types/hse';
 
 interface ReportModalProps {
   isOpen: boolean;
-  currentZone: ZoneKey;
   nextIdNumber: number;
   hazardCategories: HazardCategory[];
   onClose: () => void;
@@ -15,7 +14,6 @@ interface ReportModalProps {
 
 export const ReportModal: React.FC<ReportModalProps> = ({
   isOpen,
-  currentZone,
   nextIdNumber,
   hazardCategories,
   onClose,
@@ -24,9 +22,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 }) => {
   const [site, setSite] = useState('');
   const [dateIso, setDateIso] = useState(getTodayIsoDate());
-  const [type, setType] = useState<'Unsafe Condition' | 'Unsafe Act' | 'Near Miss'>(
-    'Unsafe Condition'
-  );
+  const [type, setType] = useState<
+    'Unsafe Condition' | 'Unsafe Act' | 'Near Miss' | 'Kecelakaan Kerja'
+  >('Unsafe Condition');
   const [hazard, setHazard] = useState('');
   const [pic, setPic] = useState('');
   const [desc, setDesc] = useState('');
@@ -40,7 +38,8 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setSite(currentZone !== 'ALL' ? zoneLabels[currentZone] || '' : '');
+      // Lokasi selalu diisi manual — tidak ada lagi isian otomatis dari filter zona.
+      setSite('');
       setDateIso(getTodayIsoDate());
     } else {
       setSite('');
@@ -55,7 +54,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       setPhotoMeta('');
       setIsDragOver(false);
     }
-  }, [isOpen, currentZone]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -158,12 +157,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 htmlFor="inp-site"
                 className="block text-xs font-medium text-ink-2 mb-1.5"
               >
-                Zona / STA Proyek Tol
+                Lokasi
               </label>
               <input
                 type="text"
                 id="inp-site"
-                list="zone-suggestions"
+                list="location-suggestions"
                 required
                 maxLength={140}
                 value={site}
@@ -171,7 +170,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 placeholder="Contoh: STA 13+250 – Underpass"
                 className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               />
-              <datalist id="zone-suggestions">
+              <datalist id="location-suggestions">
                 <option value="STA 12+400 – Pekerjaan Tanah & Timbunan (Earthwork)" />
                 <option value="STA 15+800 – Struktur Jembatan & Erection Girder" />
                 <option value="Batching Plant & Workshop Alat Berat" />
@@ -191,13 +190,20 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 required
                 value={type}
                 onChange={(e) =>
-                  setType(e.target.value as 'Unsafe Condition' | 'Unsafe Act' | 'Near Miss')
+                  setType(
+                    e.target.value as
+                      | 'Unsafe Condition'
+                      | 'Unsafe Act'
+                      | 'Near Miss'
+                      | 'Kecelakaan Kerja'
+                  )
                 }
                 className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               >
                 <option value="Unsafe Condition">Unsafe Condition</option>
                 <option value="Unsafe Act">Unsafe Act</option>
                 <option value="Near Miss">Near Miss</option>
+                <option value="Kecelakaan Kerja">Kecelakaan Kerja</option>
               </select>
             </div>
           </div>
@@ -228,7 +234,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 htmlFor="inp-hazard"
                 className="block text-xs font-medium text-ink-2 mb-1.5"
               >
-                Kategori Bahaya Tol
+                Kategori Bahaya
               </label>
               <input
                 type="text"
