@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import {
   computeAparHealth,
-  computeK3DocValidity,
   formatShortIdDate,
   zoneLabels,
 } from '../data/initialData';
@@ -128,16 +127,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     const zoneDocs = k3Docs.filter(
       (doc) => currentZone === 'ALL' || doc.zone === 'ALL' || doc.zone === currentZone
     );
-    let activeCount = 0;
-    let reviewOrExpired = 0;
-    let ptwJsaCount = 0;
+    let templateCount = 0;
+    let archiveCount = 0;
+    let attachedCount = 0;
     for (const doc of zoneDocs) {
-      const v = computeK3DocValidity(doc);
-      if (v.effectiveStatus === 'ACTIVE') activeCount += 1;
-      if (v.effectiveStatus === 'REVIEW' || v.effectiveStatus === 'EXPIRED') reviewOrExpired += 1;
-      if (doc.category === 'PTW' || doc.category === 'JSA') ptwJsaCount += 1;
+      if (doc.kind === 'TEMPLATE') templateCount += 1;
+      else archiveCount += 1;
+      if (doc.fileData) attachedCount += 1;
     }
-    return { total: zoneDocs.length, activeCount, reviewOrExpired, ptwJsaCount };
+    return { total: zoneDocs.length, templateCount, archiveCount, attachedCount };
   }, [k3Docs, currentZone]);
 
   return (
@@ -561,12 +559,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </h3>
             <p className="text-xs text-muted mt-0.5 tabular-nums">
               {k3DocsSummary.total === 0
-                ? 'Belum ada dokumen K3 tercatat — tambah dokumen pertama.'
-                : `${k3DocsSummary.total} dokumen tercatat — ${k3DocsSummary.activeCount} aktif — ${k3DocsSummary.ptwJsaCount} JSA & PTW${
-                    k3DocsSummary.reviewOrExpired > 0
-                      ? ` — ${k3DocsSummary.reviewOrExpired} perlu review / pembaruan`
-                      : ''
-                  }`}
+                ? 'Belum ada dokumen K3 tercatat — tambah template atau arsip pertama.'
+                : `${k3DocsSummary.total} dokumen tercatat — ${k3DocsSummary.templateCount} template — ${k3DocsSummary.archiveCount} arsip — ${k3DocsSummary.attachedCount} berkas terlampir`}
             </p>
           </div>
         </div>
