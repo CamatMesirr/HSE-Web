@@ -1,26 +1,89 @@
+/* Signal Ledger · redesign: Impeccable (Operate) + Taste Skill · scope: app dashboard
+ * Satu keluarga huruf sistem (tanpa webfont), satu aksen biru untuk aksi/pilihan/fokus,
+ * warna semantik hanya untuk status. Elevasi = border 1px; bayangan hanya untuk permukaan
+ * mengambang (modal, toast). Radius: kartu 12px, kontrol 6px. Teks terkecil 12px.
+ * kept: every fact, figure, name, date, link, form, field, handler and Firebase call in src/
+ * dropped: tema Furrow (kertas manila, tangerine, Red Hat) diganti sistem ini
+ */
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Plus Jakarta Sans", "DM Sans", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-canvas: #F8F9FA;
-  --color-surface: #FFFFFF;
-  --color-ink: #202124;
-  --color-muted: #5F6368;
-  --shadow-soft: 0 1px 2px 0 rgba(60, 64, 67, 0.08), 0 1px 3px 1px rgba(60, 64, 67, 0.05);
-  --shadow-fab: 0 1px 2px 0 rgba(60, 64, 67, 0.25), 0 2px 6px 2px rgba(60, 64, 67, 0.12);
-  --shadow-float: 0 4px 16px 0 rgba(60, 64, 67, 0.14), 0 1px 4px 0 rgba(60, 64, 67, 0.08);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-paper: #f2f3f0;
+  --color-paper-2: #ffffff;
+  --color-paper-3: #e9ebe7;
+  --color-sheet: #ffffff;
+  --color-ink: #1b1f1c;
+  --color-ink-2: #3d4440;
+  --color-muted: #5a625c;
+  --color-rule: #d9ddd6;
+  --color-rule-strong: #b9bfb5;
+  --color-grid: #e3e6df;
+  --color-accent: #1d4ed8;
+  --color-accent-ink: #ffffff;
+  --color-accent-hover: #1e40af;
+  --color-accent-deep: #1e40af;
+  --color-accent-soft: #e3ebfb;
+  --color-accent-soft-hover: #d3dffa;
+  --color-focus: #1d4ed8;
+  --color-green: #2e7d32;
+  --color-green-deep: #256b3e;
+  --color-green-soft: #e2eee1;
+  --color-green-light: #8ed094;
+  --color-danger: #b3261e;
+  --color-danger-deep: #8f2418;
+  --color-danger-soft: #f9e4e1;
+  --color-danger-light: #f0988e;
+  --color-warn: #7a5200;
+  --color-warn-soft: #f6ecd2;
+  --color-warn-light: #e8c86a;
+  --color-contour: #9aa39b;
+  --shadow-float: 0 1px 2px rgba(27, 31, 28, 0.08), 0 14px 28px -16px rgba(27, 31, 28, 0.28);
+  --dur-micro: 150ms;
+  --dur-short: 250ms;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 body {
-  background-color: #F8F9FA;
-  color: #202124;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ruled {
+  border-top: 1px solid var(--color-ink);
+}
+
+.ruled > * {
+  border-bottom: 1px solid var(--color-rule);
 }
 
 ::-webkit-scrollbar {
@@ -33,16 +96,16 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #DADCE0;
-  border-radius: 9999px;
+  background: var(--color-rule-strong);
+  border-radius: 6px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #BDC1C6;
+  background: var(--color-contour);
 }
 
 select {
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%235F6368' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%235A625C' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
   background-position: right 0.7rem center;
   background-repeat: no-repeat;
   background-size: 1.1em 1.1em;
@@ -50,4 +113,15 @@ select {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

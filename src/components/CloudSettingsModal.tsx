@@ -75,20 +75,20 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#202124]/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cloud-modal-title"
     >
-      <div className="bg-white rounded-[28px] shadow-[var(--shadow-float)] border border-[#DADCE0] max-w-xl w-full overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-5 border-b border-[#F1F3F4] flex items-center justify-between shrink-0 bg-[#F8F9FA]">
+      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-xl w-full overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0 bg-paper">
           <div>
-            <span className="text-xs font-medium text-[#1E8E3E]">
-              Ekspor Tambahan · Google Sheets
+            <span className="text-xs font-medium text-green">
+              Ekspor Tambahan — Google Sheets
             </span>
             <h3
               id="cloud-modal-title"
-              className="font-display text-base font-semibold text-[#202124] mt-0.5"
+              className="text-base font-semibold text-ink mt-0.5"
             >
               Sinkronisasi ke Google Sheets (Opsional)
             </h3>
@@ -96,7 +96,7 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="text-[#5F6368] hover:text-[#202124] hover:bg-[#E8EAED] p-2 rounded-full transition cursor-pointer"
+            className="text-muted hover:text-ink hover:bg-rule p-2 rounded-md transition cursor-pointer"
             aria-label="Tutup"
           >
             <X className="w-4 h-4" />
@@ -104,14 +104,14 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
         </div>
 
         <div className="p-6 overflow-y-auto space-y-4 text-xs">
-          <div className="bg-[#E8F0FE]/70 text-[#1967D2] rounded-2xl px-4 py-3 leading-relaxed">
+          <div className="bg-accent-soft/70 text-accent-deep rounded-xl px-4 py-3 leading-relaxed">
             Data Anda sudah tersimpan secara otomatis dan real-time di{' '}
             <strong>Cloud Firestore</strong>. Menghubungkan Google Sheets di bawah ini bersifat
             opsional untuk pencadangan spreadsheet &amp; Google Drive.
           </div>
 
-          <div className="bg-[#F8F9FA] p-4 rounded-2xl border border-[#E8EAED] space-y-2.5">
-            <label htmlFor="inp-google-script-url" className="block font-semibold text-[#202124]">
+          <div className="bg-paper p-4 rounded-xl border border-rule space-y-2.5">
+            <label htmlFor="inp-google-script-url" className="block font-semibold text-ink">
               1. Tempel URL Web App Google Apps Script Anda:
             </label>
             <input
@@ -120,10 +120,10 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-              className="w-full bg-white border border-[#DADCE0] rounded-xl px-3.5 py-2.5 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8]"
+              className="w-full bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-[#5F6368]">{statusText}</span>
+              <span className="text-xs text-muted">{statusText}</span>
               <div className="flex items-center gap-2">
                 {currentUrl && (
                   <button
@@ -132,7 +132,7 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
                       setUrlInput('');
                       onDisconnect();
                     }}
-                    className="px-3 py-1.5 text-xs font-medium text-[#D93025] hover:bg-[#FCE8E6] rounded-full transition cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft rounded-md transition cursor-pointer"
                   >
                     Putuskan
                   </button>
@@ -140,7 +140,7 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSave}
-                  className="px-4 py-1.5 text-xs font-medium bg-[#1A73E8] hover:bg-[#1557B0] text-white rounded-full transition cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer"
                 >
                   Simpan &amp; Sinkronkan
                 </button>
@@ -150,19 +150,19 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="font-semibold text-[#202124]">
+              <span className="font-semibold text-ink">
                 2. Belum punya URL? Salin Kode Backend (1x Klik):
               </span>
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium bg-[#202124] hover:bg-[#3C4043] text-white rounded-full transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium bg-ink hover:bg-ink-2 text-paper-2 rounded-md transition cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Salin Kode Apps Script</span>
               </button>
             </div>
-            <ol className="list-decimal list-inside space-y-1 text-[#5F6368] bg-[#F8F9FA] p-4 rounded-2xl border border-[#E8EAED] leading-relaxed">
+            <ol className="list-decimal list-inside space-y-1 text-muted bg-paper p-4 rounded-xl border border-rule leading-relaxed">
               <li>
                 Buka <strong>Google Sheets</strong> baru → klik menu{' '}
                 <strong>Extensions → Apps Script</strong>.
@@ -182,14 +182,14 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
           </div>
         </div>
 
-        <div className="px-6 py-4 bg-[#F8F9FA] border-t border-[#F1F3F4] flex items-center justify-between shrink-0">
-          <span className="text-[11px] text-[#5F6368]">
+        <div className="px-6 py-4 bg-paper border-t border-paper-3 flex items-center justify-between shrink-0">
+          <span className="text-xs text-muted">
             Otomatis membuat sheet CAPA &amp; Karyawan + folder foto Drive
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 text-xs font-medium bg-[#1A73E8] hover:bg-[#1557B0] text-white rounded-full transition cursor-pointer"
+            className="px-5 py-2 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer"
           >
             Tutup
           </button>

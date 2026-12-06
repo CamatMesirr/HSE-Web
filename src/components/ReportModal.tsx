@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
-import { compressImageFile, resolveZoneGroup, zoneLabels } from '../data/initialData';
-import type { CapaItem, ZoneKey } from '../types/hse';
+import { compressImageFile, getTodayIsoDate, resolveZoneGroup } from '../data/initialData';
+import type { CapaItem, HazardCategory } from '../types/hse';
 
 interface ReportModalProps {
   isOpen: boolean;
-  currentZone: ZoneKey;
   nextIdNumber: number;
+  hazardCategories: HazardCategory[];
   onClose: () => void;
   onSubmit: (entry: CapaItem, hasPhoto: boolean) => void;
   onNotify: (message: string, type?: 'success' | 'info' | 'error') => void;
@@ -14,16 +14,17 @@ interface ReportModalProps {
 
 export const ReportModal: React.FC<ReportModalProps> = ({
   isOpen,
-  currentZone,
   nextIdNumber,
+  hazardCategories,
   onClose,
   onSubmit,
   onNotify,
 }) => {
   const [site, setSite] = useState('');
-  const [type, setType] = useState<'Unsafe Condition' | 'Unsafe Act' | 'Near Miss'>(
-    'Unsafe Condition'
-  );
+  const [dateIso, setDateIso] = useState(getTodayIsoDate());
+  const [type, setType] = useState<
+    'Unsafe Condition' | 'Unsafe Act' | 'Near Miss' | 'Kecelakaan Kerja'
+  >('Unsafe Condition');
   const [hazard, setHazard] = useState('');
   const [pic, setPic] = useState('');
   const [desc, setDesc] = useState('');
@@ -37,9 +38,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setSite(currentZone !== 'ALL' ? zoneLabels[currentZone] || '' : '');
+      // Lokasi selalu diisi manual — tidak ada lagi isian otomatis dari filter zona.
+      setSite('');
+      setDateIso(getTodayIsoDate());
     } else {
       setSite('');
+      setDateIso(getTodayIsoDate());
       setType('Unsafe Condition');
       setHazard('');
       setPic('');
@@ -50,7 +54,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       setPhotoMeta('');
       setIsDragOver(false);
     }
-  }, [isOpen, currentZone]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -60,7 +64,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       setPhotoDataUrl(compressed);
       const sizeKb = Math.max(1, Math.round(file.size / 1024));
       setPhotoFileName(file.name);
-      setPhotoMeta(`Ukuran asli ${sizeKb} KB · Terkompresi otomatis`);
+      setPhotoMeta(`Ukuran asli ${sizeKb} KB — Terkompresi otomatis`);
     } catch (err) {
       onNotify(
         err instanceof Error ? err.message : 'Format gambar tidak didukung.',
@@ -93,14 +97,11 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     const rawZone = site.trim();
     const zoneGroup = resolveZoneGroup(rawZone);
     const newId = `DMT-HSE-${String(nextIdNumber).padStart(2, '0')}`;
-    const today = new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-    });
 
     const newEntry: CapaItem = {
       id: newId,
-      date: today,
+      // Tanggal ISO nyata — dipakai filter periode & grafik tren.
+      date: /^\d{4}-\d{2}-\d{2}$/.test(dateIso) ? dateIso : getTodayIsoDate(),
       zone: zoneGroup,
       zoneLabel: rawZone,
       type,
@@ -121,28 +122,28 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#202124]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
-      <div className="bg-white rounded-[28px] shadow-[var(--shadow-float)] border border-[#DADCE0] max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-5 border-b border-[#F1F3F4] flex items-center justify-between shrink-0">
+      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0">
           <div>
             <h3
               id="report-modal-title"
-              className="font-display text-base font-semibold text-[#202124]"
+              className="text-base font-semibold text-ink"
             >
               Catat Temuan Inspeksi Lapangan
             </h3>
-            <p className="text-xs text-[#5F6368] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Input temuan K3 beserta dokumentasi foto ruas tol PT. DMT
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#5F6368] hover:text-[#202124] hover:bg-[#F1F3F4] p-2 rounded-full transition cursor-pointer"
+            className="text-muted hover:text-ink hover:bg-paper-3 p-2 rounded-md transition cursor-pointer"
             aria-label="Tutup"
           >
             <X className="w-4 h-4" />
@@ -154,22 +155,22 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             <div>
               <label
                 htmlFor="inp-site"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
-                Zona / STA Proyek Tol
+                Lokasi
               </label>
               <input
                 type="text"
                 id="inp-site"
-                list="zone-suggestions"
+                list="location-suggestions"
                 required
                 maxLength={140}
                 value={site}
                 onChange={(e) => setSite(e.target.value)}
                 placeholder="Contoh: STA 13+250 – Underpass"
-                className="w-full bg-[#F8F9FA] focus:bg-white border border-[#DADCE0] rounded-xl px-3.5 py-2.5 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8]"
+                className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               />
-              <datalist id="zone-suggestions">
+              <datalist id="location-suggestions">
                 <option value="STA 12+400 – Pekerjaan Tanah & Timbunan (Earthwork)" />
                 <option value="STA 15+800 – Struktur Jembatan & Erection Girder" />
                 <option value="Batching Plant & Workshop Alat Berat" />
@@ -180,7 +181,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             <div>
               <label
                 htmlFor="inp-type"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Jenis Temuan K3
               </label>
@@ -189,24 +190,51 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 required
                 value={type}
                 onChange={(e) =>
-                  setType(e.target.value as 'Unsafe Condition' | 'Unsafe Act' | 'Near Miss')
+                  setType(
+                    e.target.value as
+                      | 'Unsafe Condition'
+                      | 'Unsafe Act'
+                      | 'Near Miss'
+                      | 'Kecelakaan Kerja'
+                  )
                 }
-                className="w-full bg-[#F8F9FA] focus:bg-white border border-[#DADCE0] rounded-xl px-3.5 py-2.5 text-sm text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8]"
+                className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               >
                 <option value="Unsafe Condition">Unsafe Condition</option>
                 <option value="Unsafe Act">Unsafe Act</option>
                 <option value="Near Miss">Near Miss</option>
+                <option value="Kecelakaan Kerja">Kecelakaan Kerja</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="inp-date"
+              className="block text-xs font-medium text-ink-2 mb-1.5"
+            >
+              Tanggal Temuan
+            </label>
+            <input
+              type="date"
+              id="inp-date"
+              required
+              value={dateIso}
+              onChange={(e) => setDateIso(e.target.value)}
+              className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
+            />
+            <p className="text-xs text-muted mt-1">
+              Tanggal ini menentukan periode &amp; grafik tren temuan.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="inp-hazard"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
-                Kategori Bahaya Tol
+                Kategori Bahaya
               </label>
               <input
                 type="text"
@@ -217,20 +245,18 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 value={hazard}
                 onChange={(e) => setHazard(e.target.value)}
                 placeholder="Contoh: Blind Spot Alat Berat"
-                className="w-full bg-[#F8F9FA] focus:bg-white border border-[#DADCE0] rounded-xl px-3.5 py-2.5 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8]"
+                className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               />
               <datalist id="hazard-suggestions">
-                <option value="Alat Berat & Lalu Lintas Proyek" />
-                <option value="Pekerjaan Ketinggian & Perancah" />
-                <option value="Galian Tanah & Lereng Timbunan" />
-                <option value="Lifting & Rigging (Crane)" />
-                <option value="Kelistrikan & Batching Plant" />
+                {hazardCategories.map((category) => (
+                  <option key={category.id} value={category.label} />
+                ))}
               </datalist>
             </div>
             <div>
               <label
                 htmlFor="inp-pic"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 PIC Tindak Lanjut
               </label>
@@ -242,7 +268,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 value={pic}
                 onChange={(e) => setPic(e.target.value)}
                 placeholder="Contoh: Pelaksana Struktur / Tim Alat"
-                className="w-full bg-[#F8F9FA] focus:bg-white border border-[#DADCE0] rounded-xl px-3.5 py-2.5 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8]"
+                className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
               />
             </div>
           </div>
@@ -250,7 +276,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <div>
             <label
               htmlFor="inp-desc"
-              className="block text-xs font-medium text-[#3C4043] mb-1.5"
+              className="block text-xs font-medium text-ink-2 mb-1.5"
             >
               Deskripsi Temuan di Lapangan
             </label>
@@ -262,14 +288,14 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="Contoh: Rambu peringatan area blind spot excavator di STA 13+100 roboh akibat angin kencang..."
-              className="w-full bg-[#F8F9FA] focus:bg-white border border-[#DADCE0] rounded-xl px-3.5 py-2.5 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8]"
+              className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
             />
           </div>
 
           <div>
             <label
               htmlFor="inp-action"
-              className="block text-xs font-medium text-[#3C4043] mb-1.5"
+              className="block text-xs font-medium text-ink-2 mb-1.5"
             >
               Tindakan Korektif &amp; Pencegahan (CAPA)
             </label>
@@ -281,15 +307,15 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               value={action}
               onChange={(e) => setAction(e.target.value)}
               placeholder="Contoh: Pemasangan ulang rambu dengan pemberat beton dan penempatan flagman"
-              className="w-full bg-[#F8F9FA] focus:bg-white border border-[#DADCE0] rounded-xl px-3.5 py-2.5 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8]"
+              className="w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
             />
           </div>
 
           {/* Photo Upload Dropzone */}
           <div>
-            <label className="block text-xs font-medium text-[#3C4043] mb-1.5">
+            <label className="block text-xs font-medium text-ink-2 mb-1.5">
               Foto Bukti Temuan Lapangan{' '}
-              <span className="text-[#80868B] font-normal">(Opsional · JPG/PNG/WebP)</span>
+              <span className="text-muted font-normal">(Opsional — JPG/PNG/WebP)</span>
             </label>
             <input
               ref={fileInputRef}
@@ -311,46 +337,44 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                   setIsDragOver(false);
                 }}
                 onDrop={handleDrop}
-                className={`border-2 border-dashed rounded-2xl p-4 text-center transition cursor-pointer ${
+                className={`border-2 border-dashed rounded-xl p-4 text-center transition cursor-pointer ${
                   isDragOver
-                    ? 'border-[#1A73E8] bg-[#E8F0FE]/60'
-                    : 'border-[#DADCE0] hover:border-[#1A73E8]/60 bg-[#F8F9FA] hover:bg-[#E8F0FE]/30'
+                    ? 'border-accent bg-accent-soft/60'
+                    : 'border-rule hover:border-accent/60 bg-paper hover:bg-accent-soft/30'
                 }`}
               >
-                <div className="w-10 h-10 rounded-full bg-white border border-[#E8EAED] flex items-center justify-center mx-auto text-[#1A73E8] mb-2">
-                  <Camera className="w-4 h-4" />
-                </div>
-                <p className="text-xs font-medium text-[#202124]">
+                <Camera className="w-4 h-4 text-accent-deep mx-auto" />
+                <p className="text-xs font-medium text-ink">
                   Klik untuk pilih foto atau seret gambar ke sini
                 </p>
-                <p className="text-[11px] text-[#5F6368] mt-0.5">
+                <p className="text-xs text-muted mt-0.5">
                   Mendukung kamera ponsel maupun unggah file dari komputer
                 </p>
               </div>
             ) : (
-              <div className="mt-2 bg-[#F8F9FA] border border-[#E8EAED] rounded-2xl p-3">
+              <div className="mt-2 bg-paper border border-rule rounded-xl p-3">
                 <div className="flex items-center gap-3">
                   <img
                     src={photoDataUrl}
                     alt="Pratinjau Foto Temuan"
                     referrerPolicy="no-referrer"
-                    className="w-16 h-16 rounded-xl object-cover border border-[#DADCE0] shrink-0 bg-white"
+                    className="w-16 h-16 rounded-xl object-cover border border-rule shrink-0 bg-paper-2"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-[#202124] truncate">{photoFileName}</p>
-                    <p className="text-[11px] text-[#1E8E3E] mt-0.5">{photoMeta}</p>
+                    <p className="text-xs font-medium text-ink truncate">{photoFileName}</p>
+                    <p className="text-xs text-green mt-0.5">{photoMeta}</p>
                     <div className="flex items-center gap-3 mt-2">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="text-xs font-medium text-[#1A73E8] hover:underline underline-offset-2 cursor-pointer"
+                        className="text-xs font-medium text-accent-deep hover:underline underline-offset-2 cursor-pointer"
                       >
                         Ganti Foto
                       </button>
                       <button
                         type="button"
                         onClick={clearPhoto}
-                        className="text-xs font-medium text-[#D93025] hover:underline cursor-pointer"
+                        className="text-xs font-medium text-danger hover:underline cursor-pointer"
                       >
                         Hapus
                       </button>
@@ -361,17 +385,17 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             )}
           </div>
 
-          <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-[#F1F3F4]">
+          <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-paper-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs sm:text-sm font-medium text-[#5F6368] hover:text-[#202124] hover:bg-[#F1F3F4] rounded-full transition cursor-pointer"
+              className="px-4 py-2 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-paper-3 rounded-md transition cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs sm:text-sm font-medium bg-[#1A73E8] hover:bg-[#1557B0] text-white rounded-full transition cursor-pointer"
+              className="px-5 py-2 text-xs sm:text-sm font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer"
             >
               Simpan Temuan
             </button>

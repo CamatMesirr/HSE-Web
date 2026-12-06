@@ -4,29 +4,22 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
-  ClipboardCheck,
-  Clock,
-  FilePlus2,
   FileText,
-  Flame,
   ShieldCheck,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import {
   computeAparHealth,
-  computeK3DocValidity,
   formatShortIdDate,
-  zoneLabels,
 } from '../data/initialData';
 import type {
   AparRecord,
   CapaItem,
   EmployeeRecord,
   K3DocumentRecord,
+  RealDashboardStats,
   SidebarModule,
   ZoneKey,
-  ZoneStatsEntry,
 } from '../types/hse';
 
 interface HomeDashboardProps {
@@ -34,16 +27,18 @@ interface HomeDashboardProps {
   isReadOnly?: boolean;
   currentZone: ZoneKey;
   periodLabel: string;
-  stats: ZoneStatsEntry;
+  realStats: RealDashboardStats;
   capaItems: CapaItem[];
   aparItems: AparRecord[];
   k3Docs: K3DocumentRecord[];
   employees: EmployeeRecord[];
+  charts?: React.ReactNode;
   onNavigate: (mod: SidebarModule) => void;
   onOpenReportModal: () => void;
   onOpenAparModal: () => void;
   onOpenK3DocModal: () => void;
   onOpenEmployeeModal: () => void;
+  onOpenManHours: () => void;
   onOpenCapaLightbox: (id: string) => void;
 }
 
@@ -52,16 +47,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   isReadOnly = false,
   currentZone,
   periodLabel,
-  stats,
+  realStats,
   capaItems,
   aparItems,
   k3Docs,
   employees,
+  charts,
   onNavigate,
   onOpenReportModal,
   onOpenAparModal,
   onOpenK3DocModal,
   onOpenEmployeeModal,
+  onOpenManHours,
   onOpenCapaLightbox,
 }) => {
   const firstName = useMemo(() => {
@@ -129,32 +126,31 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     const zoneDocs = k3Docs.filter(
       (doc) => currentZone === 'ALL' || doc.zone === 'ALL' || doc.zone === currentZone
     );
-    let activeCount = 0;
-    let reviewOrExpired = 0;
-    let ptwJsaCount = 0;
+    let templateCount = 0;
+    let archiveCount = 0;
+    let attachedCount = 0;
     for (const doc of zoneDocs) {
-      const v = computeK3DocValidity(doc);
-      if (v.effectiveStatus === 'ACTIVE') activeCount += 1;
-      if (v.effectiveStatus === 'REVIEW' || v.effectiveStatus === 'EXPIRED') reviewOrExpired += 1;
-      if (doc.category === 'PTW' || doc.category === 'JSA') ptwJsaCount += 1;
+      if (doc.kind === 'TEMPLATE') templateCount += 1;
+      else archiveCount += 1;
+      if (doc.fileData) attachedCount += 1;
     }
-    return { total: zoneDocs.length, activeCount, reviewOrExpired, ptwJsaCount };
+    return { total: zoneDocs.length, templateCount, archiveCount, attachedCount };
   }, [k3Docs, currentZone]);
 
   return (
     <div className="space-y-7">
-      {/* Clean Welcome Banner & Quick Actions */}
-      <section className="bg-white rounded-3xl border border-[#E8EAED] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      {/* Ruled head strip: greeting and the four record actions */}
+      <section className="border-t-2 border-ink pt-5 pb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-medium text-[#1967D2]">
-            {zoneLabels[currentZone]} · {periodLabel}
-          </p>
-          <h2 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight text-[#202124] [text-wrap:balance]">
+          <h2 className="text-2xl font-semibold text-ink [text-wrap:balance]">
             Halo, {firstName}. Berikut ringkasan keselamatan proyek hari ini.
           </h2>
-          <p className="text-xs sm:text-sm text-[#5F6368] leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted leading-relaxed">
             Pantau temuan CAPA terbuka, kesiapan unit APAR di lapangan, dan kepatuhan K3 proyek
             tol PT. Daya Mulia Turangga secara ringkas.
+          </p>
+          <p className="text-xs text-muted tabular-nums">
+            Seluruh Proyek Tol — {periodLabel}
           </p>
         </div>
 
@@ -163,7 +159,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenReportModal}
-              className="inline-flex items-center gap-2 bg-[#1A73E8] hover:bg-[#1557B0] text-white px-4 py-2.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
               <Camera className="w-3.5 h-3.5" />
               <span>Catat Temuan</span>
@@ -171,324 +167,406 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenAparModal}
-              className="inline-flex items-center gap-2 bg-[#F8F9FA] hover:bg-[#F1F3F4] text-[#202124] border border-[#DADCE0] px-4 py-2.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
-              <Flame className="w-3.5 h-3.5 text-[#D93025]" />
               <span>Tambah APAR</span>
             </button>
             <button
               type="button"
               onClick={onOpenK3DocModal}
-              className="inline-flex items-center gap-2 bg-[#F8F9FA] hover:bg-[#F1F3F4] text-[#202124] border border-[#DADCE0] px-4 py-2.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
-              <FilePlus2 className="w-3.5 h-3.5 text-[#1967D2]" />
               <span>Dokumen K3</span>
             </button>
             <button
               type="button"
               onClick={onOpenEmployeeModal}
-              className="inline-flex items-center gap-2 bg-[#F8F9FA] hover:bg-[#F1F3F4] text-[#202124] border border-[#DADCE0] px-4 py-2.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
             >
-              <UserPlus className="w-3.5 h-3.5 text-[#1E8E3E]" />
+              <UserPlus className="w-3.5 h-3.5 text-green" />
               <span>Karyawan Baru</span>
             </button>
           </div>
         )}
       </section>
 
-      {/* 4 Airy Executive Summary Cards (Direct Navigation) */}
+      {/* Ruled figures row: the four module figures, units attached, no icon tiles */}
       <section
         aria-label="Ringkasan Cepat Modul HSE"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
+        className="ruled grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5"
       >
-        <button
-          type="button"
-          onClick={() => onNavigate('OVERVIEW')}
-          className="text-left bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#1A73E8]/50 transition flex flex-col justify-between cursor-pointer group"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">Safe Man-Hours</span>
-            <div className="w-8 h-8 rounded-full bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="my-3">
-            <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-              {stats.manhours.toLocaleString('id-ID')}
-            </div>
-            <p className="text-xs text-[#5F6368] mt-1">
-              TRIR {stats.trir.toFixed(2)} · Zero LTI
-            </p>
-          </div>
-          <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs text-[#1967D2] font-medium">
-            <span>Buka KPI &amp; Grafik</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-          </div>
-        </button>
+        <div className="py-5 flex flex-col justify-between group min-h-10">
+          <button
+            type="button"
+            onClick={() => onNavigate('OVERVIEW')}
+            className="text-left flex flex-col cursor-pointer"
+          >
+            <span className="text-xs font-medium text-muted">Safe Man-Hours</span>
+            {realStats.manhours.manhours === null ? (
+              <>
+                <span className="font-mono text-2xl font-medium text-muted tabular-nums my-2">
+                  —
+                </span>
+                <span className="text-xs text-muted tabular-nums">
+                  Belum ada data man-hours periode ini
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
+                  {realStats.manhours.manhours.toLocaleString('id-ID')}
+                </span>
+                <span className="text-xs text-muted tabular-nums">
+                  TRIR{' '}
+                  {realStats.manhours.trir === null
+                    ? '—'
+                    : realStats.manhours.trir.toFixed(2)}{' '}
+                  — {realStats.manhours.lti} LTI tercatat
+                </span>
+              </>
+            )}
+          </button>
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between gap-2 text-xs text-accent-deep font-medium">
+            <button
+              type="button"
+              onClick={() => onNavigate('OVERVIEW')}
+              className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+            >
+              <span>Buka KPI &amp; Grafik</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </button>
+            {!isReadOnly && (
+              <button
+                type="button"
+                onClick={onOpenManHours}
+                className="cursor-pointer hover:underline whitespace-nowrap"
+              >
+                {realStats.manhours.manhours === null ? 'Isi Man-Hours' : 'Ubah Man-Hours'}
+              </button>
+            )}
+          </span>
+        </div>
 
         <button
           type="button"
           onClick={() => onNavigate('CAPA')}
-          className="text-left bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#1A73E8]/50 transition flex flex-col justify-between cursor-pointer group"
+          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">Temuan CAPA</span>
-            <div className="w-8 h-8 rounded-full bg-[#FEF7E0] text-[#E37400] flex items-center justify-center shrink-0">
-              <ClipboardCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="my-3">
-            <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-              {openCapaList.length}{' '}
-              <span className="text-sm font-medium text-[#5F6368]">Open</span>
-            </div>
-            <p className="text-xs text-[#5F6368] mt-1 tabular-nums">
-              {capaRate.toFixed(1).replace('.', ',')}% dari {zoneCapa.length} temuan ditutup
-            </p>
-          </div>
-          <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs text-[#1967D2] font-medium">
+          <span className="text-xs font-medium text-muted">Temuan CAPA</span>
+          <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
+            {openCapaList.length}{' '}
+            <span className="text-sm font-medium text-muted">Open</span>
+          </span>
+          <span className="text-xs text-muted tabular-nums">
+            {zoneCapa.length === 0
+              ? 'Belum ada temuan pada periode ini'
+              : `${capaRate.toFixed(1).replace('.', ',')}% dari ${zoneCapa.length} temuan ditutup`}
+          </span>
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between text-xs text-accent-deep font-medium">
             <span>Kelola Log CAPA</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-          </div>
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('APAR')}
-          className="text-left bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#1A73E8]/50 transition flex flex-col justify-between cursor-pointer group"
+          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">Kesiapan APAR</span>
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                aparStats.expired > 0
-                  ? 'bg-[#FCE8E6] text-[#D93025]'
-                  : aparStats.maintenance > 0
-                    ? 'bg-[#FEF7E0] text-[#E37400]'
-                    : 'bg-[#E6F4EA] text-[#1E8E3E]'
-              }`}
-            >
-              <Flame className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="my-3">
-            <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-              {aparStats.ready}/{aparStats.total}{' '}
-              <span className="text-sm font-medium text-[#5F6368]">Siap</span>
-            </div>
-            <p className="text-xs text-[#5F6368] mt-1 tabular-nums">
-              {aparStats.expired > 0
-                ? `${aparStats.expired} kadaluarsa · ${aparStats.maintenance} maintenance`
-                : aparStats.maintenance > 0
-                  ? `${aparStats.maintenance} unit perlu perhatian`
-                  : 'Seluruh unit aktif & terawat'}
-            </p>
-          </div>
-          <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs text-[#1967D2] font-medium">
+          <span className="text-xs font-medium text-muted">Kesiapan APAR</span>
+          <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
+            {aparStats.ready}/{aparStats.total}{' '}
+            <span className="text-sm font-medium text-muted">Siap</span>
+          </span>
+          <span className="text-xs text-muted tabular-nums">
+            {aparStats.expired > 0
+              ? `${aparStats.expired} kadaluarsa — ${aparStats.maintenance} maintenance`
+              : aparStats.maintenance > 0
+                ? `${aparStats.maintenance} unit perlu perhatian`
+                : 'Seluruh unit aktif & terawat'}
+          </span>
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between text-xs text-accent-deep font-medium">
             <span>Buka Ceklist APAR</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-          </div>
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('EMPLOYEES')}
-          className="text-left bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#1A73E8]/50 transition flex flex-col justify-between cursor-pointer group"
+          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">Personel &amp; SIO</span>
-            <div className="w-8 h-8 rounded-full bg-[#E6F4EA] text-[#1E8E3E] flex items-center justify-center shrink-0">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="my-3">
-            <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-              {zoneEmployees.length}{' '}
-              <span className="text-sm font-medium text-[#5F6368]">Personel</span>
-            </div>
-            <p className="text-xs text-[#5F6368] mt-1 tabular-nums">
-              {expiringCertCount > 0
-                ? `${expiringCertCount} sertifikat SIO segera berakhir`
-                : 'Semua sertifikasi K3 aktif'}
-            </p>
-          </div>
-          <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs text-[#1967D2] font-medium">
+          <span className="text-xs font-medium text-muted">Personel &amp; SIO</span>
+          <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
+            {zoneEmployees.length}{' '}
+            <span className="text-sm font-medium text-muted">Personel</span>
+          </span>
+          <span className="text-xs text-muted tabular-nums">
+            {expiringCertCount > 0
+              ? `${expiringCertCount} sertifikat SIO segera berakhir`
+              : 'Semua sertifikasi K3 aktif'}
+          </span>
+          <span className="pt-3 mt-3 border-t border-rule flex items-center justify-between text-xs text-accent-deep font-medium">
             <span>Lihat Data Karyawan</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-          </div>
+          </span>
         </button>
       </section>
 
-      {/* Priority Attention Strip: 2 Clean Side-by-Side Lists */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Left: Urgent APAR Expiry & Maintenance Countdown */}
-        <div className="bg-white rounded-3xl border border-[#E8EAED] overflow-hidden flex flex-col">
-          <div className="px-6 py-5 border-b border-[#F1F3F4] flex items-center justify-between gap-3">
-            <div>
-              <h3 className="font-display text-sm font-semibold text-[#202124]">
-                Peringatan APAR &amp; Jadwal Maintenance
-              </h3>
-              <p className="text-xs text-[#5F6368] mt-0.5">
-                Unit yang mendekati kadaluarsa atau memerlukan inspeksi segera
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('APAR')}
-              className="text-xs font-medium text-[#1967D2] hover:underline cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Semua APAR
-            </button>
-          </div>
+      {/* Diagram temuan & kategori bahaya periode aktif */}
+      {charts}
 
-          <div className="divide-y divide-[#F1F3F4] flex-1">
-            {aparStats.attention.length === 0 ? (
-              <div className="px-6 py-10 text-center space-y-2">
-                <CheckCircle2 className="w-6 h-6 text-[#1E8E3E] mx-auto" />
-                <p className="text-xs font-medium text-[#202124]">
-                  Seluruh APAR pada zona ini dalam kondisi siap pakai
-                </p>
-                <p className="text-xs text-[#5F6368]">
-                  Tidak ada unit kadaluarsa maupun jadwal cek yang tertunda.
-                </p>
-              </div>
-            ) : (
-              aparStats.attention.slice(0, 4).map(({ item, health }) => {
-                const isExpired = health.status === 'EXPIRED';
-                return (
-                  <div
-                    key={item.code}
-                    className="px-6 py-4 flex items-start justify-between gap-4 hover:bg-[#F8F9FA] transition"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-mono font-semibold text-[#202124]">{item.code}</span>
-                        <span className="text-[#DADCE0]" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="text-[#5F6368] truncate">
-                          {item.type} ({item.capacity})
-                        </span>
-                      </div>
-                      <p className="text-xs font-medium text-[#202124] truncate">{item.location}</p>
-                      <p className="text-[11px] text-[#5F6368] tabular-nums">
-                        Ceklist {health.passedChecks}/{health.totalChecks} OK · EXP{' '}
-                        {formatShortIdDate(item.expiryDate)}
-                      </p>
-                    </div>
-
-                    <div className="text-right shrink-0 space-y-1">
-                      <div
-                        className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                          isExpired ? 'text-[#D93025]' : 'text-[#E37400]'
-                        }`}
-                      >
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{health.expiryCountdownLabel}</span>
-                      </div>
-                      <p className="text-[11px] text-[#5F6368] tabular-nums">
-                        {health.maintenanceCountdownLabel}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })
-            )}
+      {/* The ledger first: open CAPA as a ruled table */}
+      <section className="bg-paper-2 rounded-xl border border-rule overflow-hidden">
+        <div className="px-6 py-5 border-b border-rule flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-ink">
+              Temuan CAPA Menunggu Tindak Lanjut
+            </h3>
+            <p className="text-xs text-muted mt-0.5">
+              Prioritas penutupan temuan K3 lapangan dan unggah bukti After
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('CAPA')}
+            className="text-xs font-medium text-accent-deep hover:underline cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Semua CAPA
+          </button>
         </div>
 
-        {/* Right: Open CAPA Action Items */}
-        <div className="bg-white rounded-3xl border border-[#E8EAED] overflow-hidden flex flex-col">
-          <div className="px-6 py-5 border-b border-[#F1F3F4] flex items-center justify-between gap-3">
-            <div>
-              <h3 className="font-display text-sm font-semibold text-[#202124]">
-                Temuan CAPA Menunggu Tindak Lanjut
-              </h3>
-              <p className="text-xs text-[#5F6368] mt-0.5">
-                Prioritas penutupan temuan K3 lapangan dan unggah bukti After
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('CAPA')}
-              className="text-xs font-medium text-[#1967D2] hover:underline cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Semua CAPA
-            </button>
-          </div>
-
-          <div className="divide-y divide-[#F1F3F4] flex-1">
-            {openCapaList.length === 0 ? (
-              <div className="px-6 py-10 text-center space-y-2">
-                <ShieldCheck className="w-6 h-6 text-[#1E8E3E] mx-auto" />
-                <p className="text-xs font-medium text-[#202124]">
-                  Semua temuan CAPA telah ditutup
+        {openCapaList.length === 0 ? (
+          <div className="px-6 py-10 text-center space-y-2">
+            <ShieldCheck className="w-6 h-6 text-green mx-auto" />
+            {zoneCapa.length === 0 ? (
+              <>
+                <p className="text-xs font-medium text-ink">
+                  Belum ada temuan CAPA pada periode ini
                 </p>
-                <p className="text-xs text-[#5F6368]">
-                  Pertahankan inspeksi rutin dan safety patrol di setiap zona STA.
+                <p className="text-xs text-muted">
+                  Catat temuan inspeksi lapangan pertama agar beranda terisi data nyata.
                 </p>
-              </div>
-            ) : (
-              openCapaList.slice(0, 4).map((item) => (
-                <div
-                  key={item.id}
-                  className="px-6 py-4 flex items-start justify-between gap-4 hover:bg-[#F8F9FA] transition"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="font-mono font-semibold text-[#202124]">{item.id}</span>
-                      <span className="text-[#DADCE0]" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="text-[#5F6368]">{item.date}</span>
-                      <span className="text-[#DADCE0]" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="text-[#E37400] font-medium">{item.type}</span>
-                    </div>
-                    <p className="text-xs text-[#202124] line-clamp-2 leading-relaxed">
-                      {item.desc}
-                    </p>
-                    <p className="text-[11px] text-[#5F6368]">PIC: {item.pic}</p>
-                  </div>
-
+                {!isReadOnly && (
                   <button
                     type="button"
-                    onClick={() => onOpenCapaLightbox(item.id)}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium text-[#1967D2] bg-[#E8F0FE] hover:bg-[#D2E3FC] transition cursor-pointer whitespace-nowrap shrink-0"
+                    onClick={onOpenReportModal}
+                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
                   >
-                    {isReadOnly ? 'Lihat Foto' : 'Verifikasi'}
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Catat Temuan</span>
                   </button>
-                </div>
-              ))
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-xs font-medium text-ink">
+                  Semua temuan CAPA telah ditutup
+                </p>
+                <p className="text-xs text-muted">
+                  Pertahankan inspeksi rutin dan safety patrol di setiap zona STA.
+                </p>
+              </>
             )}
           </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-rule text-xs font-medium text-muted">
+                  <th scope="col" className="px-6 py-3 font-medium">
+                    ID
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Tanggal
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Jenis
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Temuan
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    PIC
+                  </th>
+                  <th scope="col" className="px-6 py-3 font-medium text-right">
+                    Bukti
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="ruled">
+                {openCapaList.slice(0, 4).map((item) => (
+                  <tr key={item.id} className="hover:bg-paper transition-colors">
+                    <td className="px-6 py-4 font-mono font-medium text-xs text-ink whitespace-nowrap align-top">
+                      {item.id}
+                    </td>
+                    <td className="px-4 py-4 text-xs text-muted tabular-nums whitespace-nowrap align-top">
+                      {item.date}
+                    </td>
+                    <td className="px-4 py-4 text-xs text-warn font-medium whitespace-nowrap align-top">
+                      {item.type}
+                    </td>
+                    <td className="px-4 py-4 text-xs text-ink leading-relaxed align-top min-w-56">
+                      {item.desc}
+                    </td>
+                    <td className="px-4 py-4 text-xs text-muted whitespace-nowrap align-top">
+                      {item.pic}
+                    </td>
+                    <td className="px-6 py-4 text-right align-top">
+                      <button
+                        type="button"
+                        onClick={() => onOpenCapaLightbox(item.id)}
+                        className="px-3 h-8 rounded-md text-xs font-medium text-ink bg-white border border-rule hover:bg-paper-3 transition cursor-pointer whitespace-nowrap"
+                      >
+                        {isReadOnly ? 'Lihat Foto' : 'Verifikasi'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* APAR attention as a ruled table */}
+      <section className="bg-paper-2 rounded-xl border border-rule overflow-hidden">
+        <div className="px-6 py-5 border-b border-rule flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-ink">
+              Peringatan APAR &amp; Jadwal Maintenance
+            </h3>
+            <p className="text-xs text-muted mt-0.5">
+              Unit yang mendekati kadaluarsa atau memerlukan inspeksi segera
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('APAR')}
+            className="text-xs font-medium text-accent-deep hover:underline cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Semua APAR
+          </button>
         </div>
+
+        {aparStats.attention.length === 0 ? (
+          <div className="px-6 py-10 text-center space-y-2">
+            <CheckCircle2 className="w-6 h-6 text-green mx-auto" />
+            {aparStats.total === 0 ? (
+              <>
+                <p className="text-xs font-medium text-ink">
+                  Belum ada unit APAR tercatat di proyek ini
+                </p>
+                <p className="text-xs text-muted">
+                  Tambahkan unit APAR beserta lokasi dan masa berlakunya.
+                </p>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={onOpenAparModal}
+                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
+                  >
+                    <span>Tambah APAR</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-xs font-medium text-ink">
+                  Seluruh APAR pada zona ini dalam kondisi siap pakai
+                </p>
+                <p className="text-xs text-muted">
+                  Tidak ada unit kadaluarsa maupun jadwal cek yang tertunda.
+                </p>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-rule text-xs font-medium text-muted">
+                  <th scope="col" className="px-6 py-3 font-medium">
+                    Kode
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Jenis
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Lokasi
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Ceklist
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Kadaluarsa
+                  </th>
+                  <th scope="col" className="px-6 py-3 font-medium text-right">
+                    Status
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="ruled">
+                {aparStats.attention.slice(0, 4).map(({ item, health }) => {
+                  const isExpired = health.status === 'EXPIRED';
+                  return (
+                    <tr key={item.code} className="hover:bg-paper transition-colors">
+                      <td className="px-6 py-4 font-mono font-medium text-xs text-ink whitespace-nowrap align-top">
+                        {item.code}
+                      </td>
+                      <td className="px-4 py-4 text-xs text-muted whitespace-nowrap align-top">
+                        {item.type} ({item.capacity})
+                      </td>
+                      <td className="px-4 py-4 text-xs font-medium text-ink align-top">
+                        {item.location}
+                      </td>
+                      <td className="px-4 py-4 text-xs text-muted tabular-nums whitespace-nowrap align-top">
+                        {health.passedChecks}/{health.totalChecks} OK
+                      </td>
+                      <td className="px-4 py-4 text-xs text-muted tabular-nums whitespace-nowrap align-top">
+                        {formatShortIdDate(item.expiryDate)}
+                      </td>
+                      <td className="px-6 py-4 text-right align-top">
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
+                            isExpired ? 'text-danger' : 'text-warn'
+                          }`}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{health.expiryCountdownLabel}</span>
+                        </span>
+                        <span className="block text-xs text-muted tabular-nums mt-1">
+                          {health.maintenanceCountdownLabel}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Compact Dokumen K3 Repository Strip */}
-      <section className="bg-white rounded-3xl border border-[#E8EAED] px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-paper-2 rounded-xl border border-rule px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
+          <FileText className="w-5 h-5 text-accent-deep shrink-0" />
           <div className="min-w-0">
-            <h3 className="font-display text-sm font-semibold text-[#202124]">
-              Dokumen &amp; Administrasi K3 (JSA, Izin Kerja, Checklist, HIRADC &amp; SOP)
+            <h3 className="text-sm font-semibold text-ink">
+              Dokumen &amp; Administrasi K3 (Template &amp; Arsip Dokumen)
             </h3>
-            <p className="text-xs text-[#5F6368] mt-0.5 tabular-nums">
-              {k3DocsSummary.total} dokumen tercatat · {k3DocsSummary.activeCount} aktif ·{' '}
-              {k3DocsSummary.ptwJsaCount} JSA &amp; PTW
-              {k3DocsSummary.reviewOrExpired > 0
-                ? ` · ${k3DocsSummary.reviewOrExpired} perlu review / pembaruan`
-                : ''}
+            <p className="text-xs text-muted mt-0.5 tabular-nums">
+              {k3DocsSummary.total === 0
+                ? 'Belum ada dokumen K3 tercatat — tambah template atau arsip pertama.'
+                : `${k3DocsSummary.total} dokumen tercatat — ${k3DocsSummary.templateCount} template — ${k3DocsSummary.archiveCount} arsip — ${k3DocsSummary.attachedCount} berkas terlampir`}
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('DOCS')}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#E8F0FE] hover:bg-[#D2E3FC] text-[#1967D2] text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-md bg-white hover:bg-paper-3 text-ink border border-rule text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
         >
           <span>Buka Dokumen K3</span>
           <ArrowRight className="w-3.5 h-3.5" />

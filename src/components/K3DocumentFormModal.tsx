@@ -1,101 +1,114 @@
 import React, { useEffect, useState } from 'react';
 import { FilePlus2, FileText, Loader2, Paperclip, Trash2, Upload, X } from 'lucide-react';
 import {
-  addDaysIso,
   formatBase64DataUrlSize,
   getK3AttachmentMeta,
-  getTodayIsoDate,
   K3_ATTACHMENT_ACCEPT,
-  K3_DOC_CATEGORY_META,
+  K3_DOC_CATEGORY_SUGGESTIONS,
   readK3AttachmentFile,
 } from '../data/initialData';
-import type { K3DocCategory, K3DocStatus, K3DocumentRecord, ZoneKey } from '../types/hse';
+import type { K3DocCategory, K3DocKind, K3DocumentRecord, ZoneKey } from '../types/hse';
 
 interface K3DocumentFormModalProps {
   isOpen: boolean;
   currentZone: ZoneKey;
-  defaultPreparedBy: string;
-  nextSequenceNumber: number;
+  /** Jenis yang sudah dipilih di tab aktif saat form dibuka untuk tambah baru. */
+  defaultKind: K3DocKind;
+  /** Bila diisi, form berada dalam mode ubah dokumen yang sudah ada. */
+  editingDoc?: K3DocumentRecord | null;
   onClose: () => void;
   onSubmit: (newDoc: K3DocumentRecord) => Promise<void> | void;
+  onUpdate?: (
+    docNumber: string,
+    updates: {
+      kind: K3DocKind;
+      category: K3DocCategory;
+      title: string;
+      description: string;
+      fileName: string;
+      fileData: string;
+    }
+  ) => Promise<void> | void;
   onNotify: (message: string, type?: 'success' | 'info' | 'error') => void;
 }
 
-const CATEGORIES: K3DocCategory[] = ['JSA', 'PTW', 'CHECKLIST', 'HIRADC', 'SOP', 'TBM'];
+const KIND_COPY: Record<
+  K3DocKind,
+  { tabLabel: string; formTitle: string; subtitle: string; descLabel: string; descPlaceholder: string }
+> = {
+  TEMPLATE: {
+    tabLabel: 'Template Dokumen',
+    formTitle: 'Tambah Template Dokumen',
+    subtitle: 'Format kosong yang bisa dipakai ulang untuk pekerjaan berikutnya.',
+    descLabel: 'Deskripsi singkat',
+    descPlaceholder:
+      'Contoh: Format baku JSA untuk pekerjaan ketinggian — diisi per pekerjaan sebelum kerja dimulai.',
+  },
+  ARCHIVE: {
+    tabLabel: 'Arsip Dokumen',
+    formTitle: 'Tambah Arsip Dokumen',
+    subtitle: 'Dokumen yang sudah terisi dan pernah digunakan di lapangan.',
+    descLabel: 'Deskripsi singkat — untuk apa dan pekerjaan apa',
+    descPlaceholder:
+      'Contoh: JSA yang dipakai untuk pemasangan guardrail jembatan STA 15+800 pada pekerjaan erection girder.',
+  },
+};
+
+/** Id internal dokumen baru (tidak ditampilkan ke pengguna). */
+const generateDocId = () =>
+  `K3-${Date.now().toString(36).toUpperCase()}-${Math.random()
+    .toString(36)
+    .slice(2, 6)
+    .toUpperCase()}`;
 
 export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
   isOpen,
   currentZone,
-  defaultPreparedBy,
-  nextSequenceNumber,
+  defaultKind,
+  editingDoc = null,
   onClose,
   onSubmit,
+  onUpdate,
   onNotify,
 }) => {
-  const [category, setCategory] = useState<K3DocCategory>('JSA');
-  const [docNumber, setDocNumber] = useState('');
-  const [revision, setRevision] = useState('Rev. 00');
+  const [kind, setKind] = useState<K3DocKind>('TEMPLATE');
+  // Jenis dokumen diisi manual (teks bebas); default kosong, bukan 'JSA'.
+  const [category, setCategory] = useState('');
   const [title, setTitle] = useState('');
-  const [zone, setZone] = useState<ZoneKey>('ALL');
-  const [workLocation, setWorkLocation] = useState('');
-  const [issueDate, setIssueDate] = useState(getTodayIsoDate());
-  const [validUntil, setValidUntil] = useState(addDaysIso(getTodayIsoDate(), 30));
-  const [preparedBy, setPreparedBy] = useState('');
-  const [approvedBy, setApprovedBy] = useState('Ir. Hendra Kusuma, M.T.');
-  const [status, setStatus] = useState<K3DocStatus>('ACTIVE');
-  const [summary, setSummary] = useState('');
-  const [controlsText, setControlsText] = useState('');
+  const [description, setDescription] = useState('');
   const [fileName, setFileName] = useState('');
   const [fileData, setFileData] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const suggestNumber = (cat: K3DocCategory, seq: number) => {
-    const prefix = K3_DOC_CATEGORY_META[cat].prefix;
-    return `${prefix}-${String(seq).padStart(3, '0')}`;
-  };
+  const isEditing = Boolean(editingDoc);
 
   useEffect(() => {
-    if (isOpen) {
-      const today = getTodayIsoDate();
+    if (!isOpen) return;
+    if (editingDoc) {
+      setKind(editingDoc.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE');
+      setCategory(editingDoc.category);
+      setTitle(editingDoc.title);
+      setDescription(editingDoc.description || '');
+      setFileName(editingDoc.fileName || '');
+      setFileData(editingDoc.fileData || '');
+    } else {
+      setKind(defaultKind);
       setCategory('JSA');
-      setDocNumber(suggestNumber('JSA', nextSequenceNumber));
-      setRevision('Rev. 00');
       setTitle('');
-      setZone(currentZone);
-      setWorkLocation('');
-      setIssueDate(today);
-      setValidUntil(addDaysIso(today, 30));
-      setPreparedBy(defaultPreparedBy || 'Tim HSE PT. DMT');
-      setApprovedBy('Ir. Hendra Kusuma, M.T.');
-      setStatus('ACTIVE');
-      setSummary('');
-      setControlsText('');
+      setDescription('');
       setFileName('');
       setFileData('');
-      setIsDragging(false);
-      setUploadingFile(false);
-      setSubmitting(false);
     }
-  }, [isOpen, currentZone, defaultPreparedBy, nextSequenceNumber]);
+    setIsDragging(false);
+    setUploadingFile(false);
+    setSubmitting(false);
+  }, [isOpen, defaultKind, editingDoc]);
 
   if (!isOpen) return null;
 
-  const handleCategoryChange = (nextCat: K3DocCategory) => {
-    setCategory(nextCat);
-    setDocNumber(suggestNumber(nextCat, nextSequenceNumber));
-    const today = issueDate || getTodayIsoDate();
-    if (nextCat === 'PTW') {
-      setValidUntil(addDaysIso(today, 7));
-    } else if (nextCat === 'CHECKLIST' || nextCat === 'TBM') {
-      setValidUntil(addDaysIso(today, 30));
-    } else if (nextCat === 'JSA') {
-      setValidUntil(addDaysIso(today, 90));
-    } else {
-      setValidUntil(addDaysIso(today, 180));
-    }
-  };
+  const copy = KIND_COPY[kind];
 
   const processSelectedFile = async (file: File) => {
     setUploadingFile(true);
@@ -142,41 +155,39 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
     if (submitting || uploadingFile) return;
 
     const cleanTitle = title.trim();
-    const cleanDocNumber = docNumber
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, '-');
-
-    if (!cleanDocNumber || !cleanTitle) {
-      onNotify('Nomor dokumen dan judul dokumen K3 wajib diisi.', 'error');
+    if (!cleanTitle) {
+      onNotify('Judul dokumen K3 wajib diisi.', 'error');
+      return;
+    }
+    const cleanCategory = category.trim();
+    if (!cleanCategory) {
+      onNotify('Jenis dokumen K3 wajib diisi.', 'error');
       return;
     }
 
-    const parsedControls = controlsText
-      .split('\n')
-      .map((line) => line.replace(/^[-•*\d.)\s]+/, '').trim())
-      .filter(Boolean)
-      .slice(0, 10);
-
     setSubmitting(true);
     try {
-      await onSubmit({
-        docNumber: cleanDocNumber,
-        category,
-        title: cleanTitle,
-        zone,
-        workLocation: workLocation.trim(),
-        revision: revision.trim() || 'Rev. 00',
-        issueDate: issueDate || getTodayIsoDate(),
-        validUntil: validUntil.trim(),
-        preparedBy: preparedBy.trim() || defaultPreparedBy || 'Tim HSE PT. DMT',
-        approvedBy: approvedBy.trim(),
-        status,
-        summary: summary.trim(),
-        keyControls: parsedControls,
-        fileName,
-        fileData,
-      });
+      if (isEditing && editingDoc && onUpdate) {
+        await onUpdate(editingDoc.docNumber, {
+          kind,
+          category: cleanCategory,
+          title: cleanTitle,
+          description: description.trim(),
+          fileName,
+          fileData,
+        });
+      } else {
+        await onSubmit({
+          docNumber: generateDocId(),
+          kind,
+          category: cleanCategory,
+          title: cleanTitle,
+          zone: currentZone,
+          description: description.trim(),
+          fileName,
+          fileData,
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -184,38 +195,31 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#202124]/45 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-ink/45 flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="k3doc-form-title"
     >
       <div
-        className="bg-white rounded-[28px] border border-[#E8EAED] shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
+        className="bg-paper-2 rounded-xl border border-rule shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[#F1F3F4] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
-              <FilePlus2 className="w-5 h-5" />
-            </div>
+            <FilePlus2 className="w-5 h-5 text-accent-deep shrink-0" />
             <div>
-              <h3
-                id="k3doc-form-title"
-                className="font-display text-base font-semibold text-[#202124]"
-              >
-                Tambah Dokumen K3 Baru
+              <h3 id="k3doc-form-title" className="text-base font-semibold text-ink">
+                {isEditing ? 'Ubah Dokumen K3' : copy.formTitle}
               </h3>
-              <p className="text-xs text-[#5F6368]">
-                Catat JSA, Izin Kerja (PTW), Checklist, HIRADC, SOP, atau TBM proyek PT. DMT
-              </p>
+              <p className="text-xs text-muted">{copy.subtitle}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124] transition cursor-pointer"
+            className="p-2 rounded-md text-muted hover:bg-paper-3 hover:text-ink transition cursor-pointer"
             aria-label="Tutup form"
           >
             <X className="w-4 h-4" />
@@ -224,275 +228,114 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
+          {/* Jenis dokumen */}
+          <div>
+            <span className="block text-xs font-medium text-ink-2 mb-1.5">Jenis Dokumen</span>
+            <div className="inline-flex bg-paper-3 p-1 rounded-md gap-1">
+              {(['TEMPLATE', 'ARCHIVE'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setKind(option)}
+                  aria-pressed={kind === option}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                    kind === option
+                      ? 'bg-paper-2 text-ink shadow-[0_1px_2px_rgba(27,31,28,0.12)]'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {KIND_COPY[option].tabLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-1">
-              <label
-                htmlFor="k3doc-category"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Kategori Dokumen
+              <label htmlFor="k3doc-category" className="block text-xs font-medium text-ink-2 mb-1.5">
+                Jenis Dokumen K3
               </label>
-              <select
+              <input
                 id="k3doc-category"
+                type="text"
+                required
+                maxLength={50}
+                list="k3doc-category-suggestions"
                 value={category}
-                onChange={(e) => handleCategoryChange(e.target.value as K3DocCategory)}
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {K3_DOC_CATEGORY_META[cat].label}
-                  </option>
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Contoh: Laporan Bulanan K3, JSA, atau Izin Kerja"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
+              />
+              <datalist id="k3doc-category-suggestions">
+                {K3_DOC_CATEGORY_SUGGESTIONS.map((suggestion) => (
+                  <option key={suggestion} value={suggestion} />
                 ))}
-              </select>
+              </datalist>
             </div>
 
-            <div>
-              <label
-                htmlFor="k3doc-number"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Nomor Dokumen
+            <div className="sm:col-span-2">
+              <label htmlFor="k3doc-title" className="block text-xs font-medium text-ink-2 mb-1.5">
+                Judul Dokumen
               </label>
               <input
-                id="k3doc-number"
+                id="k3doc-title"
                 type="text"
                 required
-                maxLength={40}
-                value={docNumber}
-                onChange={(e) => setDocNumber(e.target.value)}
-                placeholder="JSA-DMT-003"
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs font-mono text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="k3doc-revision"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Revisi &amp; Status
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  id="k3doc-revision"
-                  type="text"
-                  maxLength={20}
-                  value={revision}
-                  onChange={(e) => setRevision(e.target.value)}
-                  placeholder="Rev. 00"
-                  className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-2.5 py-2 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-                />
-                <select
-                  aria-label="Status Dokumen"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as K3DocStatus)}
-                  className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-2 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-                >
-                  <option value="ACTIVE">Aktif</option>
-                  <option value="REVIEW">Review</option>
-                  <option value="EXPIRED">Arsip</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="k3doc-title"
-              className="block text-xs font-medium text-[#3C4043] mb-1.5"
-            >
-              Judul Dokumen K3
-            </label>
-            <input
-              id="k3doc-title"
-              type="text"
-              required
-              maxLength={160}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Izin Kerja Ketinggian Pemasangan Guardrail Jembatan STA 15+800"
-              className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3.5 py-2.5 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="k3doc-zone"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Zona Proyek
-              </label>
-              <select
-                id="k3doc-zone"
-                value={zone}
-                onChange={(e) => setZone(e.target.value as ZoneKey)}
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-              >
-                <option value="ALL">Seluruh Ruas Proyek Tol</option>
-                <option value="EARTHWORK">STA 12+400 – Earthwork</option>
-                <option value="BRIDGE">STA 15+800 – Jembatan &amp; Girder</option>
-                <option value="PLANT">Batching Plant &amp; Workshop</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="k3doc-location"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Lokasi Kerja / STA Spesifik
-              </label>
-              <input
-                id="k3doc-location"
-                type="text"
-                maxLength={140}
-                value={workLocation}
-                onChange={(e) => setWorkLocation(e.target.value)}
-                placeholder="Contoh: Pier Head P15 – STA 15+850"
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="k3doc-issue"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Tanggal Terbit
-              </label>
-              <input
-                id="k3doc-issue"
-                type="date"
-                required
-                value={issueDate}
-                onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="k3doc-valid"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Berlaku Sampai (Opsional)
-              </label>
-              <input
-                id="k3doc-valid"
-                type="date"
-                value={validUntil}
-                onChange={(e) => setValidUntil(e.target.value)}
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="k3doc-prepared"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Disusun Oleh
-              </label>
-              <input
-                id="k3doc-prepared"
-                type="text"
-                required
-                maxLength={120}
-                value={preparedBy}
-                onChange={(e) => setPreparedBy(e.target.value)}
-                placeholder="Nama penyusun / pelaksana"
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="k3doc-approved"
-                className="block text-xs font-medium text-[#3C4043] mb-1.5"
-              >
-                Disahkan / Diperiksa Oleh
-              </label>
-              <input
-                id="k3doc-approved"
-                type="text"
-                maxLength={120}
-                value={approvedBy}
-                onChange={(e) => setApprovedBy(e.target.value)}
-                placeholder="Contoh: Ir. Hendra Kusuma, M.T."
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3 py-2 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
+                maxLength={160}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={
+                  kind === 'ARCHIVE'
+                    ? 'Contoh: JSA Pemasangan Guardrail Jembatan STA 15+800'
+                    : 'Contoh: Template JSA Pekerjaan Ketinggian'
+                }
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
           </div>
 
           <div>
-            <label
-              htmlFor="k3doc-summary"
-              className="block text-xs font-medium text-[#3C4043] mb-1.5"
-            >
-              Ringkasan Lingkup Pekerjaan, Potensi Bahaya &amp; APD Wajib
+            <label htmlFor="k3doc-description" className="block text-xs font-medium text-ink-2 mb-1.5">
+              {copy.descLabel}
             </label>
             <textarea
-              id="k3doc-summary"
-              rows={2}
+              id="k3doc-description"
+              rows={3}
               maxLength={600}
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder="Jelaskan lingkup pekerjaan, bahaya utama, dan APD wajib yang harus digunakan..."
-              className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3.5 py-2.5 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 resize-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="k3doc-controls"
-              className="block text-xs font-medium text-[#3C4043] mb-1.5"
-            >
-              Poin Pengendalian Bahaya / Item Checklist (1 poin per baris, maks. 10)
-            </label>
-            <textarea
-              id="k3doc-controls"
-              rows={4}
-              value={controlsText}
-              onChange={(e) => setControlsText(e.target.value)}
-              placeholder={
-                'Pastikan full body harness terpasang ke lifeline\nPasang barikade radius 10m di bawah area kerja\nSiagakan APAR 9 kg & kotak P3K di lokasi'
-              }
-              className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] rounded-xl px-3.5 py-2.5 text-xs text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={copy.descPlaceholder}
+              className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 resize-none"
             />
           </div>
 
           {/* File Attachment Upload (Drag & Drop + Browse) */}
-          <div className="pt-2 border-t border-[#F1F3F4]">
-            <label className="block text-xs font-medium text-[#3C4043] mb-2">
-              Upload Berkas Dokumen K3 (PDF, Word, Excel, CSV/TXT maks. 500 KB · Foto Scan JPG/PNG)
+          <div className="pt-2 border-t border-paper-3">
+            <label className="block text-xs font-medium text-ink-2 mb-2">
+              Upload Dokumen (PDF, Word, Excel, CSV/TXT maks. 500 KB — Foto Scan JPG/PNG)
             </label>
             {fileName && attachmentMeta ? (
-              <div className="bg-[#F8F9FA] border border-[#DADCE0] rounded-2xl p-3.5 space-y-3">
+              <div className="bg-paper border border-rule rounded-xl p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0 text-xs text-[#202124]">
+                  <div className="flex items-center gap-2.5 min-w-0 text-xs text-ink">
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold tracking-wide shrink-0 ${attachmentMeta.toneClass}`}
+                      className={`px-2 py-0.5 rounded-md text-xs font-semibold tracking-normal shrink-0 ${attachmentMeta.toneClass}`}
                     >
                       {attachmentMeta.badge}
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-medium flex items-center gap-1">
-                        <Paperclip className="w-3.5 h-3.5 text-[#1A73E8] shrink-0" />
+                        <Paperclip className="w-3.5 h-3.5 text-accent-deep shrink-0" />
                         <span className="truncate">{fileName}</span>
                       </p>
-                      <p className="text-[11px] text-[#5F6368] tabular-nums">
+                      <p className="text-xs text-muted tabular-nums">
                         {attachmentSize || 'Siap diunggah ke Cloud Firestore'}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0 text-xs">
-                    <label className="inline-flex items-center gap-1 font-medium text-[#1967D2] hover:underline cursor-pointer">
+                    <label className="inline-flex items-center gap-1 font-medium text-accent-deep hover:underline cursor-pointer">
                       <FileText className="w-3.5 h-3.5" />
                       <span>Ganti</span>
                       <input
@@ -509,7 +352,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                         setFileName('');
                         setFileData('');
                       }}
-                      className="inline-flex items-center gap-1 font-medium text-[#D93025] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-medium text-danger hover:underline cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Hapus</span>
@@ -518,7 +361,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 </div>
 
                 {attachmentMeta.kind === 'image' && fileData && (
-                  <div className="rounded-xl border border-[#E8EAED] overflow-hidden bg-white">
+                  <div className="rounded-xl border border-rule overflow-hidden bg-paper-2">
                     <img
                       src={fileData}
                       alt={fileName}
@@ -535,26 +378,24 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center gap-1.5 border border-dashed rounded-2xl px-4 py-5 text-center transition cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-1.5 border border-dashed rounded-xl px-4 py-5 text-center transition cursor-pointer ${
                   isDragging
-                    ? 'border-[#1A73E8] bg-[#E8F0FE]/60 text-[#1967D2]'
-                    : 'border-[#BDC1C6] hover:border-[#1A73E8] bg-[#F8F9FA] hover:bg-[#E8F0FE]/30 text-[#5F6368]'
+                    ? 'border-accent bg-accent-soft/60 text-accent-deep'
+                    : 'border-rule-strong hover:border-accent bg-paper hover:bg-accent-soft/30 text-muted'
                 }`}
               >
                 {uploadingFile ? (
-                  <div className="inline-flex items-center gap-2 text-xs font-medium text-[#1967D2]">
+                  <div className="inline-flex items-center gap-2 text-xs font-medium text-accent-deep">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Memproses &amp; mengompresi berkas...</span>
                   </div>
                 ) : (
                   <>
-                    <div className="w-8 h-8 rounded-full bg-white border border-[#E8EAED] text-[#1A73E8] flex items-center justify-center">
-                      <Upload className="w-4 h-4" />
-                    </div>
-                    <p className="text-xs font-medium text-[#202124]">
+                    <Upload className="w-4 h-4 text-accent-deep" />
+                    <p className="text-xs font-medium text-ink">
                       Klik untuk pilih file atau tarik &amp; lepas ke area ini
                     </p>
-                    <p className="text-[11px] text-[#5F6368]">
+                    <p className="text-xs text-muted">
                       Mendukung PDF, Word (.doc/.docx), Excel (.xls/.xlsx), CSV/TXT &amp; Foto Scan
                       (JPG/PNG)
                     </p>
@@ -572,21 +413,21 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-paper-3 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full text-xs font-medium text-[#5F6368] hover:bg-[#F1F3F4] transition cursor-pointer"
+              className="px-4 py-2 rounded-md text-xs font-medium text-muted hover:bg-paper-3 transition cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting || uploadingFile}
-              className="inline-flex items-center gap-2 bg-[#1A73E8] hover:bg-[#1557B0] text-white px-5 py-2 rounded-full text-xs font-medium transition cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-5 py-2 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{submitting ? 'Menyimpan...' : 'Simpan Dokumen K3'}</span>
+              <span>{submitting ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Simpan Dokumen'}</span>
             </button>
           </div>
         </form>

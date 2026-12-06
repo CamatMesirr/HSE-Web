@@ -19,8 +19,9 @@ import {
   LogIn,
   LogOut,
   Menu,
+  PanelLeft,
+  PanelLeftClose,
   Plus,
-  RotateCcw,
   ShieldCheck,
   Truck,
   UserPlus,
@@ -32,6 +33,9 @@ import { AparSection } from './components/AparSection';
 import { AuthLanding, INTERNAL_AUTH_DOMAIN } from './components/AuthLanding';
 import { CapaTable } from './components/CapaTable';
 import { ChartsSection } from './components/ChartsSection';
+import { FilterBar } from './components/FilterBar';
+import { HazardCategoryManager } from './components/HazardCategoryManager';
+import { ManHoursModal } from './components/ManHoursModal';
 import { CloudSettingsModal } from './components/CloudSettingsModal';
 import { EmployeeDetailModal } from './components/EmployeeDetailModal';
 import { EmployeeFormModal } from './components/EmployeeFormModal';
@@ -43,17 +47,9 @@ import { K3DocumentsSection } from './components/K3DocumentsSection';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { ReportModal } from './components/ReportModal';
 import {
-  buildInitialAparItems,
-  buildInitialK3Documents,
   computeAparHealth,
-  computeK3DocValidity,
   formatMonthLabel,
-  initialBaseStats,
-  initialCapaItems,
-  initialEmployees,
   LOCAL_STORAGE_KEYS,
-  resolveMonthBucket,
-  zoneLabels,
 } from './data/initialData';
 import { auth } from './lib/firebase';
 import {
@@ -61,33 +57,49 @@ import {
   createCapaInFirestore,
   createEmployeeInFirestore,
   createK3DocumentInFirestore,
+  deleteAparInFirestore,
+  deleteCapaInFirestore,
+  deleteEmployeeInFirestore,
   deleteK3DocumentInFirestore,
-  ensureUserWorkspaceAndSeed,
-  resetWorkspaceInFirestore,
+  deleteManHoursRecord,
+  ensureUserWorkspace,
+  saveHazardCategories,
+  saveManHoursRecord,
+  subscribeToHazardCategories,
+  subscribeToManHours,
   subscribeToWorkspaceData,
   updateAparInspectionInFirestore,
   updateCapaInFirestore,
   updateK3DocumentAttachmentInFirestore,
-  updateK3DocumentStatusInFirestore,
+  updateK3DocumentInFirestore,
 } from './lib/hseFirestore';
+import {
+  computeHazardSlices,
+  DEFAULT_HAZARD_CATEGORIES,
+  sanitizeHazardCategories,
+} from './lib/hazardCategories';
+import {
+  buildTrendSeries,
+  computeSioCompliance,
+  filterCapaByZoneAndPeriod,
+  summarizeManHours,
+} from './lib/realStats';
 import type {
   AparChecklist,
   AparRecord,
-  BaseStatsMap,
   CapaFilter,
   CapaItem,
   CloudSyncState,
   EmployeeRecord,
+  HazardCategory,
+  K3DocKind,
   K3DocumentRecord,
+  ManHoursRecord,
   PeriodMode,
   SidebarModule,
   ToastItem,
   ZoneKey,
 } from './types/hse';
-
-function cloneData<T>(obj: T): T {
-  return JSON.parse(JSON.stringify(obj)) as T;
-}
 
 function getNextNumericSuffix(ids: string[], minStart: number): number {
   let maxNum = minStart - 1;
@@ -136,19 +148,27 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [fatalError, setFatalError] = useState<Error | null>(null);
-  const [isResetting, setIsResetting] = useState(false);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   const isReadOnly = isGuest || !user;
 
-  // Realtime Cloud Firestore domain state
-  const [baseStats, setBaseStats] = useState<BaseStatsMap>(() => cloneData(initialBaseStats));
-  const [capaItems, setCapaItems] = useState<CapaItem[]>(() => cloneData(initialCapaItems));
-  const [aparItems, setAparItems] = useState<AparRecord[]>(() => buildInitialAparItems());
-  const [k3Docs, setK3Docs] = useState<K3DocumentRecord[]>(() => buildInitialK3Documents());
-  const [employeesData, setEmployeesData] = useState<EmployeeRecord[]>(() =>
-    cloneData(initialEmployees)
-  );
+  // Realtime Cloud Firestore domain state — ruang kerja baru dimulai KOSONG.
+  // Tidak ada lagi data dummy: semua angka dihitung dari data nyata di bawah.
+  const [capaItems, setCapaItems] = useState<CapaItem[]>([]);
+  const [aparItems, setAparItems] = useState<AparRecord[]>([]);
+  const [k3Docs, setK3Docs] = useState<K3DocumentRecord[]>([]);
+  const [employeesData, setEmployeesData] = useState<EmployeeRecord[]>([]);
+  const [manHoursRecords, setManHoursRecords] = useState<ManHoursRecord[]>([]);
+  const [hazardCategories, setHazardCategories] = useState<HazardCategory[]>(() => {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES);
+      return sanitizeHazardCategories(stored ? JSON.parse(stored) : null) || [
+        ...DEFAULT_HAZARD_CATEGORIES,
+      ];
+    } catch {
+      return [...DEFAULT_HAZARD_CATEGORIES];
+    }
+  });
 
   // Optional Google Sheets Sync state
   const [googleSheetsApiUrl, setGoogleSheetsApiUrl] = useState<string>(
@@ -161,7 +181,12 @@ export default function App() {
   // Navigation & Filters (Default to clean Beranda tab)
   const [activeSidebarModule, setActiveSidebarModule] = useState<SidebarModule>('HOME');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [currentZone, setCurrentZone] = useState<ZoneKey>('ALL');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem(LOCAL_STORAGE_KEYS.SIDEBAR_COLLAPSED) === '1'
+  );
+  // Dashboard ini mencakup seluruh proyek tol — tidak ada filter zona.
+  // Zona internal selalu 'ALL' di semua pemakaian di bawah.
+  const currentZone: ZoneKey = 'ALL';
   const [periodMode, setPeriodMode] = useState<PeriodMode>('MONTHLY');
   const [currentPeriod, setCurrentPeriod] = useState('2026-11');
   const [currentYear, setCurrentYear] = useState('2026');
@@ -171,16 +196,32 @@ export default function App() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [aparFormOpen, setAparFormOpen] = useState(false);
   const [k3DocFormOpen, setK3DocFormOpen] = useState(false);
+  const [k3DocFormKind, setK3DocFormKind] = useState<K3DocKind>('TEMPLATE');
+  const [editingK3Doc, setEditingK3Doc] = useState<K3DocumentRecord | null>(null);
   const [detailK3DocNumber, setDetailK3DocNumber] = useState<string | null>(null);
   const [lightboxItemId, setLightboxItemId] = useState<string | null>(null);
   const [employeeFormOpen, setEmployeeFormOpen] = useState(false);
   const [detailEmployeeNrp, setDetailEmployeeNrp] = useState<string | null>(null);
   const [cloudSettingsOpen, setCloudSettingsOpen] = useState(false);
+  const [hazardManagerOpen, setHazardManagerOpen] = useState(false);
+  const [manHoursOpen, setManHoursOpen] = useState(false);
 
   // Toasts
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastCounterRef = useRef(0);
   const hasGreetedUidRef = useRef<string | null>(null);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEYS.SIDEBAR_COLLAPSED, next ? '1' : '0');
+      } catch {
+        // localStorage tidak tersedia — pilihan hanya berlaku sesi ini.
+      }
+      return next;
+    });
+  }, []);
 
   const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'info') => {
     const id = ++toastCounterRef.current;
@@ -212,11 +253,12 @@ export default function App() {
 
     let cancelled = false;
     let unsubscribeData: (() => void) | null = null;
+    let unsubscribeSettings: (() => void) | null = null;
     setWorkspaceReady(false);
 
     const bootstrapWorkspace = async () => {
       try {
-        await ensureUserWorkspaceAndSeed(user);
+        await ensureUserWorkspace(user);
         if (cancelled) return;
 
         unsubscribeData = subscribeToWorkspaceData(user.uid, {
@@ -232,13 +274,67 @@ export default function App() {
           onK3DocsChange: (docs) => {
             if (!cancelled) setK3Docs(docs);
           },
-          onStatsChange: (stats) => {
-            if (!cancelled) setBaseStats(stats);
-          },
           onError: (err) => {
             if (!cancelled) setFatalError(err);
           },
         });
+
+        // Kategori bahaya custom (Firestore; fallback localStorage bila aturan
+        // Firestore baru belum di-deploy atau pengguna belum login cloud).
+        const unsubscribeHazards = subscribeToHazardCategories(user.uid, {
+          onChange: (categories) => {
+            if (cancelled) return;
+            if (categories) {
+              setHazardCategories(categories);
+              try {
+                localStorage.setItem(
+                  LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES,
+                  JSON.stringify(categories)
+                );
+              } catch {
+                // Abaikan kegagalan tulis localStorage.
+              }
+            }
+          },
+          onError: () => {
+            if (cancelled) return;
+            try {
+              const stored = localStorage.getItem(LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES);
+              const parsed = sanitizeHazardCategories(stored ? JSON.parse(stored) : null);
+              if (parsed) setHazardCategories(parsed);
+            } catch {
+              // Tetap pakai daftar default.
+            }
+          },
+        });
+
+        // Catatan man-hours bulanan (Firestore; fallback localStorage).
+        const unsubscribeManHours = subscribeToManHours(user.uid, {
+          onChange: (records) => {
+            if (cancelled) return;
+            setManHoursRecords(records);
+            try {
+              localStorage.setItem(LOCAL_STORAGE_KEYS.MAN_HOURS, JSON.stringify(records));
+            } catch {
+              // Abaikan kegagalan tulis localStorage.
+            }
+          },
+          onError: () => {
+            if (cancelled) return;
+            try {
+              const stored = localStorage.getItem(LOCAL_STORAGE_KEYS.MAN_HOURS);
+              const parsed = stored ? (JSON.parse(stored) as ManHoursRecord[]) : null;
+              if (Array.isArray(parsed)) setManHoursRecords(parsed);
+            } catch {
+              // Tetap kosong — pengguna bisa mengisi lewat modal.
+            }
+          },
+        });
+
+        unsubscribeSettings = () => {
+          unsubscribeHazards();
+          unsubscribeManHours();
+        };
 
         setWorkspaceReady(true);
         if (hasGreetedUidRef.current !== user.uid) {
@@ -260,6 +356,7 @@ export default function App() {
     return () => {
       cancelled = true;
       if (unsubscribeData) unsubscribeData();
+      if (unsubscribeSettings) unsubscribeSettings();
     };
   }, [user, showToast]);
 
@@ -322,6 +419,8 @@ export default function App() {
       if (employeeFormOpen) setEmployeeFormOpen(false);
       if (detailEmployeeNrp) setDetailEmployeeNrp(null);
       if (cloudSettingsOpen) setCloudSettingsOpen(false);
+      if (hazardManagerOpen) setHazardManagerOpen(false);
+      if (manHoursOpen) setManHoursOpen(false);
       if (mobileSidebarOpen) setMobileSidebarOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -335,63 +434,88 @@ export default function App() {
     employeeFormOpen,
     detailEmployeeNrp,
     cloudSettingsOpen,
+    hazardManagerOpen,
+    manHoursOpen,
     mobileSidebarOpen,
   ]);
 
-  // Computed dashboard metrics & chart stats
-  const computedStats = useMemo(() => {
-    const bucket = resolveMonthBucket(currentPeriod, periodMode);
-    const rawStats = baseStats[currentZone]?.[bucket] || initialBaseStats[currentZone][bucket];
-    const yearFactor =
-      periodMode === 'YEARLY'
-        ? currentYear === '2026'
-          ? 2.4
-          : currentYear === '2025'
-            ? 2.1
-            : 1.8
-        : 1;
+  // Semua angka beranda/grafik dihitung dari data nyata yang sudah difilter
+  // zona + periode aktif. Tidak ada pengali, angka simulasi, atau stats lama.
+  const filteredCapa = useMemo(
+    () => filterCapaByZoneAndPeriod(capaItems, currentZone, periodMode, currentPeriod, currentYear),
+    [capaItems, currentZone, periodMode, currentPeriod, currentYear]
+  );
 
-    return {
-      ...rawStats,
-      manhours: Math.round(rawStats.manhours * yearFactor),
-      months:
-        periodMode === 'YEARLY'
-          ? ['Q1 (Jan–Mar)', 'Q2 (Apr–Jun)', 'Q3 (Jul–Sep)', 'Q4 (Okt–Des)']
-          : rawStats.months,
-      tbm: rawStats.tbm.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 2.2 : 1))),
-      uc: rawStats.uc.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 1.8 : 1))),
-      ua: rawStats.ua.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 1.6 : 1))),
-    };
-  }, [baseStats, currentZone, currentPeriod, periodMode, currentYear]);
+  const realStats = useMemo(
+    () => ({
+      trend: buildTrendSeries(filteredCapa, periodMode),
+      manhours: summarizeManHours(
+        manHoursRecords,
+        currentZone,
+        periodMode,
+        currentPeriod,
+        currentYear
+      ),
+      compliance: computeSioCompliance(employeesData, currentZone),
+      hazardSlices: computeHazardSlices(filteredCapa, hazardCategories),
+      totalFindings: filteredCapa.length,
+    }),
+    [
+      filteredCapa,
+      manHoursRecords,
+      employeesData,
+      hazardCategories,
+      currentZone,
+      periodMode,
+      currentPeriod,
+      currentYear,
+    ]
+  );
+
+  const hazardUsageCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const category of hazardCategories) counts[category.id] = 0;
+    for (const item of filteredCapa) {
+      const matched = hazardCategories.find(
+        (c) => c.label.trim().toLowerCase() === (item.hazard || '').trim().toLowerCase()
+      );
+      if (matched) counts[matched.id] = (counts[matched.id] || 0) + 1;
+    }
+    return counts;
+  }, [filteredCapa, hazardCategories]);
 
   const zoneCapaStats = useMemo(() => {
-    const zoneItems = capaItems.filter(
-      (item) => currentZone === 'ALL' || item.zone === currentZone
-    );
-    const closedCount = zoneItems.filter((item) => item.status === 'CLOSED').length;
-    const totalCount = zoneItems.length;
-    const rate = totalCount > 0 ? (closedCount / totalCount) * 100 : 100;
+    const closedCount = filteredCapa.filter((item) => item.status === 'CLOSED').length;
+    const totalCount = filteredCapa.length;
+    const rate = totalCount > 0 ? (closedCount / totalCount) * 100 : null;
     return { closedCount, totalCount, rate };
-  }, [capaItems, currentZone]);
+  }, [filteredCapa]);
 
   const openCapaCount = useMemo(
-    () => capaItems.filter((item) => item.status === 'OPEN').length,
-    [capaItems]
+    () => filteredCapa.filter((item) => item.status === 'OPEN').length,
+    [filteredCapa]
   );
 
   const aparAttentionCount = useMemo(
-    () => aparItems.filter((item) => computeAparHealth(item).status !== 'READY').length,
-    [aparItems]
+    () =>
+      aparItems.filter(
+        (item) =>
+          (currentZone === 'ALL' || item.zone === currentZone) &&
+          computeAparHealth(item).status !== 'READY'
+      ).length,
+    [aparItems, currentZone]
   );
 
-  const k3DocsAttentionCount = useMemo(
-    () =>
-      k3Docs.filter((doc) => {
-        const v = computeK3DocValidity(doc);
-        return v.effectiveStatus === 'REVIEW' || v.effectiveStatus === 'EXPIRED';
-      }).length,
-    [k3Docs]
-  );
+  const k3DocsKindCounts = useMemo(() => {
+    let templateCount = 0;
+    let archiveCount = 0;
+    for (const doc of k3Docs) {
+      if (currentZone !== 'ALL' && doc.zone !== 'ALL' && doc.zone !== currentZone) continue;
+      if (doc.kind === 'TEMPLATE') templateCount += 1;
+      else archiveCount += 1;
+    }
+    return { templateCount, archiveCount };
+  }, [k3Docs, currentZone]);
 
   const nextCapaNumber = useMemo(
     () => getNextNumericSuffix(capaItems.map((c) => c.id), 1),
@@ -401,11 +525,6 @@ export default function App() {
   const nextAparNumber = useMemo(
     () => getNextNumericSuffix(aparItems.map((a) => a.code), 3),
     [aparItems]
-  );
-
-  const nextK3DocNumber = useMemo(
-    () => getNextNumericSuffix(k3Docs.map((d) => d.docNumber), 23),
-    [k3Docs]
   );
 
   const nextEmployeeSequence = useMemo(
@@ -420,12 +539,14 @@ export default function App() {
 
   // Handlers
   const handleEnterGuestMode = () => {
-    setBaseStats(cloneData(initialBaseStats));
-    setCapaItems(cloneData(initialCapaItems));
-    setAparItems(buildInitialAparItems());
-    setK3Docs(buildInitialK3Documents());
-    setEmployeesData(cloneData(initialEmployees));
-    setCurrentZone('ALL');
+    // Mode Tamu menampilkan ruang kerja KOSONG (hanya lihat) — tidak ada lagi
+    // data contoh/simulasi yang bisa disangka data proyek nyata.
+    setCapaItems([]);
+    setAparItems([]);
+    setK3Docs([]);
+    setEmployeesData([]);
+    setManHoursRecords([]);
+    setHazardCategories([...DEFAULT_HAZARD_CATEGORIES]);
     setPeriodMode('MONTHLY');
     setCurrentPeriod('2026-11');
     setCurrentYear('2026');
@@ -437,9 +558,14 @@ export default function App() {
     setDetailK3DocNumber(null);
     setEmployeeFormOpen(false);
     setCloudSettingsOpen(false);
+    setHazardManagerOpen(false);
+    setManHoursOpen(false);
     setIsGuest(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast('Masuk sebagai Tamu (Mode Lihat Saja). Perubahan data dinonaktifkan.', 'info');
+    showToast(
+      'Masuk sebagai Tamu (Mode Lihat Saja). Masuk dengan akun HSE untuk melihat data nyata.',
+      'info'
+    );
   };
 
   const handleExitGuestMode = () => {
@@ -459,33 +585,6 @@ export default function App() {
       showToast('Anda telah keluar dari HSE Workspace.', 'info');
     } catch {
       showToast('Gagal keluar dari sesi akun.', 'error');
-    }
-  };
-
-  const handleResetSimulation = async () => {
-    if (isReadOnly || !user || isResetting) return;
-    setIsResetting(true);
-    try {
-      await resetWorkspaceInFirestore(
-        user.uid,
-        capaItems.map((c) => c.id),
-        employeesData.map((e) => e.nrp),
-        aparItems.map((a) => a.code),
-        k3Docs.map((d) => d.docNumber)
-      );
-      setCurrentZone('ALL');
-      setPeriodMode('MONTHLY');
-      setCurrentPeriod('2026-11');
-      setCurrentYear('2026');
-      setCurrentCapaFilter('ALL');
-      showToast(
-        'Data simulasi proyek tol, APAR, dokumen K3 & karyawan dikembalikan ke kondisi awal.',
-        'info'
-      );
-    } catch (err) {
-      setFatalError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setIsResetting(false);
     }
   };
 
@@ -515,21 +614,10 @@ export default function App() {
 
   const handleAddCapa = async (newEntry: CapaItem, hasPhoto: boolean) => {
     if (isReadOnly || !user) return;
-    const updatedStats = cloneData(baseStats);
-    const targetZones: ZoneKey[] = ['ALL', newEntry.zone];
-    const periods: Array<'FULL' | 'M1_2' | 'M3_4'> = ['FULL', 'M1_2', 'M3_4'];
-
-    targetZones.forEach((z) => {
-      periods.forEach((p) => {
-        const lastIdx = updatedStats[z][p].uc.length - 1;
-        if (newEntry.type === 'Unsafe Condition') updatedStats[z][p].uc[lastIdx] += 1;
-        if (newEntry.type === 'Unsafe Act') updatedStats[z][p].ua[lastIdx] += 1;
-        if (newEntry.type === 'Near Miss') updatedStats[z][p].nm[lastIdx] += 1;
-      });
-    });
-
+    // Grafik & donat dihitung ulang otomatis dari data CAPA nyata — tidak ada
+    // lagi penyesuaian angka stats simulasi di sini.
     try {
-      await createCapaInFirestore(user.uid, newEntry, updatedStats);
+      await createCapaInFirestore(user.uid, newEntry);
       setReportModalOpen(false);
       pushToGoogleSheets('ADD_CAPA', newEntry);
       showToast(
@@ -607,25 +695,30 @@ export default function App() {
     try {
       await createK3DocumentInFirestore(user.uid, newDoc);
       setK3DocFormOpen(false);
-      showToast(`Dokumen K3 ${newDoc.docNumber} berhasil disimpan ke Cloud.`, 'success');
+      setEditingK3Doc(null);
+      showToast(`Dokumen "${newDoc.title}" berhasil disimpan ke Cloud.`, 'success');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
     }
   };
 
-  const handleUpdateK3DocStatus = async (
+  const handleUpdateK3Doc = async (
     docNumber: string,
     updates: {
-      status: K3DocumentRecord['status'];
-      approvedBy?: string;
-      validUntil?: string;
-    },
-    successMessage: string
+      kind?: K3DocumentRecord['kind'];
+      category?: K3DocumentRecord['category'];
+      title?: string;
+      description?: string;
+      fileName?: string;
+      fileData?: string;
+    }
   ) => {
     if (isReadOnly || !user) return;
     try {
-      await updateK3DocumentStatusInFirestore(user.uid, docNumber, updates);
-      showToast(successMessage, 'success');
+      await updateK3DocumentInFirestore(user.uid, docNumber, updates);
+      setK3DocFormOpen(false);
+      setEditingK3Doc(null);
+      showToast('Dokumen K3 berhasil diperbarui.', 'success');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
     }
@@ -641,8 +734,8 @@ export default function App() {
       await updateK3DocumentAttachmentInFirestore(user.uid, docNumber, { fileName, fileData });
       showToast(
         fileName
-          ? `Berkas "${fileName}" berhasil diunggah ke dokumen ${docNumber}.`
-          : `Lampiran berkas pada dokumen ${docNumber} telah dihapus.`,
+          ? `Berkas "${fileName}" berhasil diunggah.`
+          : 'Lampiran berkas telah dihapus.',
         fileName ? 'success' : 'info'
       );
     } catch (err) {
@@ -654,9 +747,111 @@ export default function App() {
     if (isReadOnly || !user) return;
     try {
       await deleteK3DocumentInFirestore(user.uid, docNumber);
-      showToast(`Dokumen K3 ${docNumber} telah dihapus.`, 'info');
+      showToast('Dokumen K3 telah dihapus.', 'info');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleDeleteCapa = async (id: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await deleteCapaInFirestore(user.uid, id);
+      showToast(`Temuan ${id} telah dihapus.`, 'info');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleDeleteApar = async (code: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await deleteAparInFirestore(user.uid, code);
+      showToast(`Unit APAR ${code} telah dihapus.`, 'info');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleDeleteEmployee = async (nrp: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await deleteEmployeeInFirestore(user.uid, nrp);
+      showToast(`Data karyawan ${nrp} telah dihapus.`, 'info');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleSaveHazardCategories = async (categories: HazardCategory[]) => {
+    setHazardCategories(categories);
+    setHazardManagerOpen(false);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES, JSON.stringify(categories));
+    } catch {
+      // Abaikan kegagalan tulis localStorage.
+    }
+    if (!user) return;
+    try {
+      await saveHazardCategories(user.uid, categories);
+      showToast('Kategori bahaya berhasil disimpan ke Cloud.', 'success');
+    } catch {
+      showToast(
+        'Kategori tersimpan di perangkat ini. Aktifkan aturan Firestore settings terbaru agar tersimpan ke Cloud.',
+        'info'
+      );
+    }
+  };
+
+  const handleSaveManHours = async (record: ManHoursRecord) => {
+    setManHoursOpen(false);
+    if (!user) {
+      setManHoursRecords((prev) => {
+        const next = prev.filter((r) => r.id !== record.id);
+        next.push(record);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEYS.MAN_HOURS, JSON.stringify(next));
+        } catch {
+          // Abaikan kegagalan tulis localStorage.
+        }
+        return next;
+      });
+      showToast('Man-hours berhasil disimpan di perangkat ini.', 'success');
+      return;
+    }
+    try {
+      await saveManHoursRecord(user.uid, record);
+      showToast('Man-hours berhasil disimpan ke Cloud.', 'success');
+    } catch {
+      setManHoursRecords((prev) => {
+        const next = prev.filter((r) => r.id !== record.id);
+        next.push(record);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEYS.MAN_HOURS, JSON.stringify(next));
+        } catch {
+          // Abaikan kegagalan tulis localStorage.
+        }
+        return next;
+      });
+      showToast(
+        'Man-hours tersimpan di perangkat ini. Aktifkan aturan Firestore manhours terbaru agar tersimpan ke Cloud.',
+        'info'
+      );
+    }
+  };
+
+  const handleDeleteManHours = async (recordId: string) => {
+    setManHoursOpen(false);
+    if (!user) {
+      setManHoursRecords((prev) => prev.filter((r) => r.id !== recordId));
+      return;
+    }
+    try {
+      await deleteManHoursRecord(user.uid, recordId);
+      showToast('Catatan man-hours telah dihapus.', 'info');
+    } catch {
+      setManHoursRecords((prev) => prev.filter((r) => r.id !== recordId));
+      showToast('Catatan man-hours dihapus di perangkat ini.', 'info');
     }
   };
 
@@ -717,12 +912,12 @@ export default function App() {
         : 'Firestore + Sheets';
 
   const sheetsIndicatorColor = !googleSheetsApiUrl
-    ? 'text-[#1E8E3E]'
+    ? 'text-green'
     : cloudSyncState === 'syncing'
-      ? 'text-[#E37400]'
+      ? 'text-warn'
       : cloudSyncState === 'error'
-        ? 'text-[#D93025]'
-        : 'text-[#1E8E3E]';
+        ? 'text-danger'
+        : 'text-green';
 
   const periodDisplayLabel =
     periodMode === 'YEARLY' ? `Tahun ${currentYear}` : formatMonthLabel(currentPeriod);
@@ -748,20 +943,20 @@ export default function App() {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="pointer-events-auto bg-[#202124] text-white px-4 py-3 rounded-2xl shadow-[var(--shadow-float)] flex items-center gap-3 text-xs leading-relaxed"
+            className="pointer-events-auto bg-ink text-paper-2 px-4 py-3 rounded-xl shadow-[var(--shadow-float)] flex items-center gap-3 text-xs leading-relaxed"
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-[#81C995] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-green-light shrink-0" />
             ) : toast.type === 'error' ? (
-              <Info className="w-4 h-4 text-[#F28B82] shrink-0" />
+              <Info className="w-4 h-4 text-danger-light shrink-0" />
             ) : (
-              <Info className="w-4 h-4 text-[#8AB4F8] shrink-0" />
+              <Info className="w-4 h-4 text-warn-light shrink-0" />
             )}
             <span className="flex-1">{toast.message}</span>
             <button
               type="button"
               onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-              className="text-[#9AA0A6] hover:text-white p-1 rounded-full cursor-pointer"
+              className="text-rule-strong hover:text-paper-2 p-1 rounded-md cursor-pointer"
               aria-label="Tutup notifikasi"
             >
               <X className="w-3.5 h-3.5" />
@@ -772,16 +967,14 @@ export default function App() {
 
       {/* Loading Screen while checking Firebase Auth / Seeding Firestore */}
       {!isGuest && (!authReady || (user && !workspaceReady)) ? (
-        <div className="min-h-screen bg-[#F8F9FA] flex flex-col items-center justify-center p-6">
-          <div className="bg-white rounded-[28px] border border-[#E8EAED] px-8 py-7 shadow-[var(--shadow-soft)] flex flex-col items-center gap-4 max-w-sm w-full text-center">
-            <div className="w-12 h-12 rounded-2xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
+        <div className="min-h-screen bg-paper flex flex-col items-center justify-center p-6">
+          <div className="bg-paper-2 rounded-xl border border-rule px-8 py-7 flex flex-col items-center gap-4 max-w-sm w-full text-center">
+            <Loader2 className="w-6 h-6 animate-spin text-accent-deep" />
             <div>
-              <h2 className="font-display text-base font-semibold text-[#202124]">
+              <h2 className="text-base font-semibold text-ink">
                 {!authReady ? 'Memeriksa Sesi Akun...' : 'Menyiapkan Ruang Kerja HSE...'}
               </h2>
-              <p className="text-xs text-[#5F6368] mt-1">
+              <p className="text-xs text-muted mt-1">
                 {!authReady
                   ? 'Menghubungkan dengan sistem autentikasi HSE PT. DMT'
                   : 'Menyinkronkan data CAPA, APAR & Dossier Karyawan dari Cloud Firestore'}
@@ -792,44 +985,55 @@ export default function App() {
       ) : !user && !isGuest ? (
         <AuthLanding onEnterGuestMode={handleEnterGuestMode} onNotify={showToast} />
       ) : (
-        <div className="min-h-screen flex bg-[#F8F9FA]">
+        <div className="min-h-screen flex bg-paper">
           {/* Mobile Sidebar Backdrop */}
           {mobileSidebarOpen && (
             <div
               onClick={() => setMobileSidebarOpen(false)}
-              className="fixed inset-0 z-40 bg-[#202124]/40 backdrop-blur-[1px] lg:hidden"
+              className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
             />
           )}
 
           {/* Google Workspace-Style Navigation Drawer */}
           <aside
-            className={`fixed inset-y-0 left-0 z-40 w-[272px] bg-[#F8F9FA] lg:bg-white border-r border-[#E8EAED] flex flex-col transform transition-transform duration-200 ease-out lg:translate-x-0 ${
+            aria-label="Navigasi HSE Workspace"
+            className={`fixed inset-y-0 left-0 z-40 w-[272px] bg-paper lg:bg-paper-3 border-r border-rule flex flex-col transform transition-transform duration-200 ease-out ${
               mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-            }`}
+            } ${sidebarCollapsed ? 'lg:-translate-x-full' : 'lg:translate-x-0'}`}
           >
             {/* Brand Header */}
             <div className="px-5 py-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-2xl bg-[#1A73E8] text-white flex items-center justify-center shrink-0">
-                  <HardHat className="w-4 h-4" />
-                </div>
+                <HardHat className="w-4 h-4 text-ink shrink-0" />
                 <div className="min-w-0">
-                  <span className="font-display text-[15px] font-semibold text-[#202124] block truncate">
+                  <span className="text-[15px] font-semibold text-ink block truncate">
                     HSE Workspace
                   </span>
-                  <span className="text-[11px] text-[#5F6368] block truncate">
+                  <span className="text-xs text-muted block truncate">
                     PT. Daya Mulia Turangga
                   </span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(false)}
-                className="lg:hidden text-[#5F6368] hover:text-[#202124] hover:bg-[#E8EAED] p-1.5 rounded-full cursor-pointer"
-                aria-label="Tutup Menu"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleSidebarCollapsed}
+                  className="hidden lg:block text-muted hover:text-ink hover:bg-rule p-1.5 rounded-md cursor-pointer"
+                  aria-label="Sembunyikan sidebar"
+                  aria-expanded={!sidebarCollapsed}
+                  title="Sembunyikan sidebar"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className="lg:hidden text-muted hover:text-ink hover:bg-rule p-1.5 rounded-md cursor-pointer"
+                  aria-label="Tutup Menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Google Workspace Extended FAB (Hidden in Read-Only Guest Mode) */}
@@ -841,9 +1045,9 @@ export default function App() {
                     setReportModalOpen(true);
                     setMobileSidebarOpen(false);
                   }}
-                  className="inline-flex items-center gap-3 bg-white hover:bg-[#F8F9FA] active:bg-[#E8F0FE] text-[#202124] border border-[#E8EAED] pl-4 pr-5 py-3 rounded-2xl text-sm font-medium shadow-[var(--shadow-fab)] hover:shadow-[var(--shadow-float)] transition cursor-pointer"
+                  className="inline-flex items-center gap-3 bg-paper-2 hover:bg-paper active:bg-accent-soft text-ink border border-rule pl-4 pr-5 py-3 rounded-xl text-sm font-medium transition cursor-pointer"
                 >
-                  <Plus className="w-5 h-5 text-[#1A73E8] shrink-0" strokeWidth={2.5} />
+                  <Plus className="w-5 h-5 text-accent-deep shrink-0" strokeWidth={2.5} />
                   <span>Catat Temuan</span>
                 </button>
               </div>
@@ -864,8 +1068,8 @@ export default function App() {
                       meta: openCapaCount > 0 ? `${openCapaCount} Open` : String(capaItems.length),
                       metaClass:
                         openCapaCount > 0
-                          ? 'text-[#E37400] font-semibold'
-                          : 'text-[#5F6368] font-medium',
+                          ? 'text-warn font-semibold'
+                          : 'text-muted font-medium',
                     },
                     {
                       key: 'APAR',
@@ -877,28 +1081,22 @@ export default function App() {
                           : String(aparItems.length),
                       metaClass:
                         aparAttentionCount > 0
-                          ? 'text-[#D93025] font-semibold'
-                          : 'text-[#1E8E3E] font-medium',
+                          ? 'text-danger font-semibold'
+                          : 'text-green font-medium',
                     },
                     {
                       key: 'DOCS',
                       label: 'Dokumen K3',
                       icon: FileText,
-                      meta:
-                        k3DocsAttentionCount > 0
-                          ? `${k3DocsAttentionCount} Review`
-                          : String(k3Docs.length),
-                      metaClass:
-                        k3DocsAttentionCount > 0
-                          ? 'text-[#E37400] font-semibold'
-                          : 'text-[#5F6368] font-medium',
+                      meta: `${k3DocsKindCounts.templateCount} Tmpl · ${k3DocsKindCounts.archiveCount} Arsip`,
+                      metaClass: 'text-muted font-medium',
                     },
                     {
                       key: 'EMPLOYEES',
                       label: 'Karyawan & SIO',
                       icon: Users,
                       meta: String(employeesData.length),
-                      metaClass: 'text-[#5F6368] font-medium',
+                      metaClass: 'text-muted font-medium',
                     },
                   ] as const
                 ).map((item) => {
@@ -909,22 +1107,22 @@ export default function App() {
                       key={item.key}
                       type="button"
                       onClick={() => handleSelectModule(item.key)}
-                      className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-full text-[13px] transition cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-md text-[13px] transition cursor-pointer ${
                         active
-                          ? 'bg-[#E8F0FE] text-[#1967D2] font-semibold'
-                          : 'text-[#3C4043] hover:bg-[#F1F3F4] font-medium'
+                          ? 'bg-accent text-white font-semibold'
+                          : 'text-ink-2 hover:bg-paper-3 font-medium'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
                         <Icon
                           className={`w-[18px] h-[18px] shrink-0 ${
-                            active ? 'text-[#1967D2]' : 'text-[#5F6368]'
+                            active ? 'text-white' : 'text-muted'
                           }`}
                         />
                         <span className="truncate">{item.label}</span>
                       </span>
                       {'meta' in item && (
-                        <span className={`text-[11px] tabular-nums shrink-0 ${item.metaClass}`}>
+                        <span className={`text-xs tabular-nums shrink-0 ${active ? 'text-white/80 font-medium' : item.metaClass}`}>
                           {item.meta}
                         </span>
                       )}
@@ -933,106 +1131,30 @@ export default function App() {
                 })}
               </nav>
 
-              {/* Zone & Period Filter Card */}
-              <div className="pt-4 border-t border-[#E8EAED] px-1 space-y-3">
-                <p className="px-2 text-[11px] font-medium text-[#5F6368]">
-                  Filter Lokasi &amp; Periode
-                </p>
-
-                <div>
-                  <label
-                    htmlFor="filter-zone"
-                    className="block px-2 text-[11px] text-[#5F6368] mb-1"
-                  >
-                    Zona / STA Proyek
-                  </label>
-                  <select
-                    id="filter-zone"
-                    value={currentZone}
-                    onChange={(e) => setCurrentZone(e.target.value as ZoneKey)}
-                    aria-label="Pilih Zona Proyek Konstruksi Tol"
-                    className="w-full bg-[#F8F9FA] border border-[#DADCE0] hover:border-[#BDC1C6] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8] transition cursor-pointer"
-                  >
-                    <option value="ALL">Semua Zona Proyek Tol</option>
-                    <option value="EARTHWORK">STA 12+400 – Earthwork</option>
-                    <option value="BRIDGE">STA 15+800 – Jembatan &amp; Girder</option>
-                    <option value="PLANT">Batching Plant &amp; Workshop</option>
-                  </select>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between px-2 mb-1.5">
-                    <label
-                      htmlFor={periodMode === 'MONTHLY' ? 'filter-period' : 'filter-year'}
-                      className="text-[11px] text-[#5F6368]"
-                    >
-                      {periodMode === 'MONTHLY' ? 'Bulan' : 'Tahun'}
-                    </label>
-                    <div className="inline-flex bg-[#F1F3F4] p-0.5 rounded-full text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setPeriodMode('MONTHLY')}
-                        className={`px-2.5 py-0.5 rounded-full font-medium transition cursor-pointer ${
-                          periodMode === 'MONTHLY'
-                            ? 'bg-white text-[#1967D2] shadow-xs'
-                            : 'text-[#5F6368] hover:text-[#202124]'
-                        }`}
-                      >
-                        Bulanan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPeriodMode('YEARLY')}
-                        className={`px-2.5 py-0.5 rounded-full font-medium transition cursor-pointer ${
-                          periodMode === 'YEARLY'
-                            ? 'bg-white text-[#1967D2] shadow-xs'
-                            : 'text-[#5F6368] hover:text-[#202124]'
-                        }`}
-                      >
-                        Tahunan
-                      </button>
-                    </div>
-                  </div>
-
-                  {periodMode === 'MONTHLY' ? (
-                    <input
-                      type="month"
-                      id="filter-period"
-                      value={currentPeriod}
-                      onChange={handleMonthInputChange}
-                      placeholder="YYYY-MM"
-                      aria-label="Pilih Bulan Kalender"
-                      className="w-full bg-[#F8F9FA] border border-[#DADCE0] hover:border-[#BDC1C6] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8] transition cursor-pointer"
-                    />
-                  ) : (
-                    <select
-                      id="filter-year"
-                      value={currentYear}
-                      onChange={(e) => setCurrentYear(e.target.value)}
-                      aria-label="Pilih Tahun Kalender"
-                      className="w-full bg-[#F8F9FA] border border-[#DADCE0] hover:border-[#BDC1C6] rounded-xl px-3 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8] transition cursor-pointer"
-                    >
-                      <option value="2026">Tahun 2026 (Full Year)</option>
-                      <option value="2025">Tahun 2025 (Full Year)</option>
-                      <option value="2024">Tahun 2024 (Full Year)</option>
-                    </select>
-                  )}
-                </div>
-              </div>
+              <FilterBar
+                idPrefix="side-"
+                layout="vertical"
+                periodMode={periodMode}
+                onPeriodModeChange={setPeriodMode}
+                currentPeriod={currentPeriod}
+                onMonthChange={handleMonthInputChange}
+                currentYear={currentYear}
+                onYearChange={setCurrentYear}
+              />
 
               {/* Secondary Quick Actions (Hidden in Read-Only Guest Mode) */}
               {!isReadOnly && (
-                <div className="pt-4 border-t border-[#E8EAED] space-y-1">
-                  <p className="px-3 text-[11px] font-medium text-[#5F6368] mb-1">Aksi Cepat</p>
+                <div className="pt-4 border-t border-rule space-y-1">
+                  <p className="px-3 text-xs font-medium text-muted mb-1">Aksi Cepat</p>
                   <button
                     type="button"
                     onClick={() => {
                       setReportModalOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <Camera className="w-4 h-4 text-[#E37400] shrink-0" />
+                    <Camera className="w-4 h-4 text-warn shrink-0" />
                     <span>Inspeksi + Foto Bukti</span>
                   </button>
                   <button
@@ -1041,20 +1163,22 @@ export default function App() {
                       setAparFormOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <Flame className="w-4 h-4 text-[#D93025] shrink-0" />
+                    <Flame className="w-4 h-4 text-danger shrink-0" />
                     <span>Tambah Unit APAR</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
+                      setK3DocFormKind('TEMPLATE');
+                      setEditingK3Doc(null);
                       setK3DocFormOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <FilePlus2 className="w-4 h-4 text-[#1967D2] shrink-0" />
+                    <FilePlus2 className="w-4 h-4 text-accent-deep shrink-0" />
                     <span>Tambah Dokumen K3</span>
                   </button>
                   <button
@@ -1063,9 +1187,9 @@ export default function App() {
                       setEmployeeFormOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                    className="w-full flex items-center gap-3 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
-                    <UserPlus className="w-4 h-4 text-[#1E8E3E] shrink-0" />
+                    <UserPlus className="w-4 h-4 text-green shrink-0" />
                     <span>Tambah Karyawan &amp; SIO</span>
                   </button>
                   <button
@@ -1074,13 +1198,13 @@ export default function App() {
                       setCloudSettingsOpen(true);
                       setMobileSidebarOpen(false);
                     }}
-                    className="w-full flex items-center justify-between gap-2 px-4 py-2 rounded-full text-xs font-medium text-[#3C4043] hover:bg-[#F1F3F4] transition cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2 px-4 py-2 rounded-md text-xs font-medium text-ink-2 hover:bg-paper-3 transition cursor-pointer"
                   >
                     <span className="flex items-center gap-3 min-w-0">
-                      <Cloud className="w-4 h-4 text-[#1A73E8] shrink-0" />
+                      <Cloud className="w-4 h-4 text-accent-deep shrink-0" />
                       <span className="truncate">Ekspor Google Sheets</span>
                     </span>
-                    <span className={`text-[10px] font-semibold shrink-0 ${sheetsIndicatorColor}`}>
+                    <span className={`text-xs font-semibold shrink-0 ${sheetsIndicatorColor}`}>
                       {googleSheetsApiUrl ? 'Aktif' : 'Opsional'}
                     </span>
                   </button>
@@ -1089,7 +1213,7 @@ export default function App() {
             </div>
 
             {/* Account / Guest Profile Footer */}
-            <div className="p-3.5 border-t border-[#E8EAED] bg-white shrink-0 space-y-2.5">
+            <div className="p-3.5 border-t border-rule bg-paper-2 shrink-0 space-y-2.5">
               <div className="flex items-center gap-2.5">
                 {user?.photoURL && !avatarLoadError ? (
                   <img
@@ -1097,31 +1221,31 @@ export default function App() {
                     alt={accountDisplayName}
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarLoadError(true)}
-                    className="w-9 h-9 rounded-full object-cover border border-[#DADCE0] shrink-0"
+                    className="w-9 h-9 rounded-md object-cover border border-rule shrink-0"
                   />
                 ) : (
                   <div
-                    className={`w-9 h-9 rounded-full font-display text-xs font-semibold flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-md text-xs font-semibold flex items-center justify-center shrink-0 ${
                       isGuest
-                        ? 'bg-[#F1F3F4] text-[#5F6368]'
-                        : 'bg-[#E8F0FE] text-[#1967D2]'
+                        ? 'bg-paper-3 text-muted'
+                        : 'bg-accent-soft text-accent-deep'
                     }`}
                   >
                     {accountInitials}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#202124] truncate">
+                  <p className="text-xs font-semibold text-ink truncate">
                     {accountDisplayName}
                   </p>
-                  <p className="text-[11px] text-[#5F6368] truncate">{accountSubtitle}</p>
+                  <p className="text-xs text-muted truncate">{accountSubtitle}</p>
                 </div>
                 {isGuest ? (
                   <button
                     type="button"
                     onClick={handleExitGuestMode}
                     title="Masuk dengan akun HSE"
-                    className="p-2 rounded-full text-[#1A73E8] hover:bg-[#E8F0FE] transition cursor-pointer shrink-0"
+                    className="p-2 rounded-md text-accent-deep hover:bg-accent-soft transition cursor-pointer shrink-0"
                     aria-label="Masuk Akun"
                   >
                     <LogIn className="w-4 h-4" />
@@ -1131,40 +1255,56 @@ export default function App() {
                     type="button"
                     onClick={handleLogout}
                     title="Keluar dari akun"
-                    className="p-2 rounded-full text-[#5F6368] hover:text-[#D93025] hover:bg-[#FCE8E6] transition cursor-pointer shrink-0"
+                    className="p-2 rounded-md text-muted hover:text-danger hover:bg-danger-soft transition cursor-pointer shrink-0"
                     aria-label="Keluar"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-[#5F6368] px-1 pt-2 border-t border-[#F1F3F4]">
-                SMK3 PP 50/2012 · ISO 45001
+              <p className="text-xs text-muted px-1 pt-2 border-t border-paper-3">
+                SMK3 PP 50/2012 — ISO 45001
               </p>
             </div>
           </aside>
 
           {/* Main Content Shell */}
-          <div className="flex-1 lg:pl-[272px] min-w-0 flex flex-col">
+          <div
+            className={`flex-1 min-w-0 flex flex-col transition-[padding] duration-200 ease-out ${
+              sidebarCollapsed ? 'lg:pl-0' : 'lg:pl-[272px]'
+            }`}
+          >
             {/* Minimal Sticky Google Top App Bar */}
-            <header className="sticky top-0 z-30 bg-[#F8F9FA]/92 backdrop-blur-md border-b border-[#E8EAED]">
+            <header className="sticky top-0 z-30 bg-paper border-b border-rule">
               <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
                     onClick={() => setMobileSidebarOpen(true)}
-                    className="lg:hidden p-2 rounded-full text-[#5F6368] hover:bg-[#E8EAED] cursor-pointer shrink-0"
+                    className="lg:hidden p-2 rounded-md text-muted hover:bg-rule cursor-pointer shrink-0"
                     aria-label="Buka Menu Sidebar"
                   >
                     <Menu className="w-5 h-5" />
                   </button>
+                  {sidebarCollapsed && (
+                    <button
+                      type="button"
+                      onClick={toggleSidebarCollapsed}
+                      className="hidden lg:block p-2 rounded-md text-muted hover:text-ink hover:bg-rule cursor-pointer shrink-0"
+                      aria-label="Tampilkan sidebar"
+                      aria-expanded={!sidebarCollapsed}
+                      title="Tampilkan sidebar"
+                    >
+                      <PanelLeft className="w-5 h-5" />
+                    </button>
+                  )}
 
                   <div className="min-w-0">
-                    <h1 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#202124] truncate">
+                    <h1 className="text-base sm:text-lg font-semibold tracking-tight text-ink truncate">
                       HSE Departemen PT. DMT
                     </h1>
-                    <p className="hidden sm:block text-[11px] text-[#5F6368] truncate">
-                      {zoneLabels[currentZone]} ·{' '}
+                    <p className="hidden sm:block text-xs text-muted truncate">
+                      Seluruh Proyek Tol —{' '}
                       {periodMode === 'YEARLY'
                         ? `Rekap Tahun ${currentYear}`
                         : formatMonthLabel(currentPeriod)}
@@ -1175,14 +1315,14 @@ export default function App() {
                 <div className="flex items-center gap-2 shrink-0">
                   {isGuest ? (
                     <>
-                      <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#5F6368] px-2">
-                        <Eye className="w-3.5 h-3.5 text-[#5F6368]" />
-                        <span>Mode Tamu · Hanya Lihat</span>
+                      <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-muted px-2">
+                        <Eye className="w-3.5 h-3.5 text-muted" />
+                        <span>Mode Tamu — Hanya Lihat</span>
                       </span>
                       <button
                         type="button"
                         onClick={handleExitGuestMode}
-                        className="inline-flex items-center gap-1.5 bg-[#1A73E8] hover:bg-[#1765CC] text-white px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-1.5 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap"
                       >
                         <LogIn className="w-3.5 h-3.5" />
                         <span>Masuk Akun</span>
@@ -1193,7 +1333,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setCloudSettingsOpen(true)}
-                        className="inline-flex items-center gap-2 bg-white hover:bg-[#F1F3F4] border border-[#DADCE0] px-3.5 py-1.5 rounded-full text-xs font-medium text-[#3C4043] transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 border border-rule px-3.5 py-1.5 rounded-md text-xs font-medium text-ink-2 transition cursor-pointer whitespace-nowrap"
                       >
                         <Database className={`w-3.5 h-3.5 ${sheetsIndicatorColor}`} />
                         <span className="hidden sm:inline">{sheetsStatusLabel}</span>
@@ -1203,7 +1343,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="inline-flex items-center gap-1.5 bg-white hover:bg-[#FCE8E6] hover:text-[#B3261E] hover:border-[#F6AEA9] border border-[#DADCE0] px-3.5 py-1.5 rounded-full text-xs font-medium text-[#5F6368] transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 bg-paper-2 hover:bg-danger-soft hover:text-danger-deep hover:border-danger-soft border border-rule px-3.5 py-1.5 rounded-md text-xs font-medium text-muted transition cursor-pointer whitespace-nowrap"
                         title="Keluar dari akun"
                       >
                         <LogOut className="w-3.5 h-3.5" />
@@ -1219,57 +1359,75 @@ export default function App() {
             <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-7 w-full flex-1">
               {/* Context Summary & Reset Action */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#5F6368]">
+                <p className="text-xs text-muted">
                   Menampilkan data K3 untuk{' '}
-                  <strong className="font-medium text-[#202124]">{zoneLabels[currentZone]}</strong>{' '}
-                  ·{' '}
+                  <strong className="font-medium text-ink">Seluruh Proyek Tol</strong>{' '}
+                  —{' '}
                   {periodMode === 'YEARLY' ? (
-                    <strong className="font-medium text-[#202124]">
+                    <strong className="font-medium text-ink">
                       Tahun {currentYear} (Rekap Tahunan)
                     </strong>
                   ) : (
-                    <strong className="font-medium text-[#202124]">
+                    <strong className="font-medium text-ink">
                       {formatMonthLabel(currentPeriod)}
                     </strong>
                   )}
                 </p>
-                {isReadOnly ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-[#5F6368]">
+                {isReadOnly && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted">
                     <Eye className="w-3.5 h-3.5" />
-                    <span>Pratinjau simulasi (akses lihat saja)</span>
+                    <span>Mode Tamu — hanya lihat</span>
                   </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleResetSimulation}
-                    disabled={isResetting}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5F6368] hover:text-[#1A73E8] transition cursor-pointer whitespace-nowrap disabled:opacity-50"
-                  >
-                    <RotateCcw className={`w-3.5 h-3.5 ${isResetting ? 'animate-spin' : ''}`} />
-                    <span>{isResetting ? 'Mengatur ulang...' : 'Atur ulang data simulasi'}</span>
-                  </button>
                 )}
               </div>
 
               {/* 0. Beranda (Clean Default Home View) */}
               {showHome && (
-                <HomeDashboard
-                  userName={accountDisplayName}
-                  currentZone={currentZone}
-                  periodLabel={periodDisplayLabel}
-                  stats={computedStats}
-                  capaItems={capaItems}
-                  aparItems={aparItems}
-                  k3Docs={k3Docs}
-                  employees={employeesData}
-                  isReadOnly={isReadOnly}
-                  onNavigate={handleSelectModule}
-                  onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
-                  onOpenAparModal={() => !isReadOnly && setAparFormOpen(true)}
-                  onOpenK3DocModal={() => !isReadOnly && setK3DocFormOpen(true)}
-                  onOpenEmployeeModal={() => !isReadOnly && setEmployeeFormOpen(true)}
-                  onOpenCapaLightbox={(id) => setLightboxItemId(id)}
-                />
+                <>
+                  <FilterBar
+                    idPrefix="home-"
+                    layout="horizontal"
+                    periodMode={periodMode}
+                    onPeriodModeChange={setPeriodMode}
+                    currentPeriod={currentPeriod}
+                    onMonthChange={handleMonthInputChange}
+                    currentYear={currentYear}
+                    onYearChange={setCurrentYear}
+                  />
+                  <HomeDashboard
+                    userName={accountDisplayName}
+                    currentZone={currentZone}
+                    periodLabel={periodDisplayLabel}
+                    realStats={realStats}
+                    capaItems={filteredCapa}
+                    aparItems={aparItems}
+                    k3Docs={k3Docs}
+                    employees={employeesData}
+                    isReadOnly={isReadOnly}
+                    charts={
+                      <ChartsSection
+                        trend={realStats.trend}
+                        hazardSlices={realStats.hazardSlices}
+                        periodLabel={periodDisplayLabel}
+                        visible={showHome}
+                        isReadOnly={isReadOnly}
+                        onManageHazards={() => setHazardManagerOpen(true)}
+                      />
+                    }
+                    onNavigate={handleSelectModule}
+                    onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
+                    onOpenAparModal={() => !isReadOnly && setAparFormOpen(true)}
+                    onOpenK3DocModal={() => {
+                      if (isReadOnly) return;
+                      setK3DocFormKind('TEMPLATE');
+                      setEditingK3Doc(null);
+                      setK3DocFormOpen(true);
+                    }}
+                    onOpenEmployeeModal={() => !isReadOnly && setEmployeeFormOpen(true)}
+                    onOpenManHours={() => !isReadOnly && setManHoursOpen(true)}
+                    onOpenCapaLightbox={(id) => setLightboxItemId(id)}
+                  />
+                </>
               )}
 
               {/* 1. Four Google Material 3 KPI Cards (KPI & Grafik Tab) */}
@@ -1279,119 +1437,197 @@ export default function App() {
                   className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
                 >
                   {/* KPI 1: Safe Man-Hours */}
-                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#5F6368]">
+                      <span className="text-xs font-medium text-muted">
                         Safe Man-Hours Proyek
                       </span>
-                      <div className="w-8 h-8 rounded-full bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
-                        <Clock className="w-4 h-4" />
-                      </div>
+                      <Clock className="w-4 h-4 text-accent-deep shrink-0" />
                     </div>
                     <div className="my-3.5">
-                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-                        {computedStats.manhours.toLocaleString('id-ID')}
-                      </div>
-                      <p className="text-xs text-[#5F6368] mt-1">
-                        Jam kerja selamat staf &amp; pekerja lapangan
-                      </p>
+                      {realStats.manhours.manhours === null ? (
+                        <>
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
+                            Belum diisi
+                          </div>
+                          <p className="text-xs text-muted mt-1">
+                            Isi man-hours bulanan per zona agar angka ini terhitung dari data
+                            nyata.
+                          </p>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={() => setManHoursOpen(true)}
+                              className="mt-2 text-xs font-medium text-accent-deep hover:underline cursor-pointer"
+                            >
+                              Isi Man-Hours
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
+                            {realStats.manhours.manhours.toLocaleString('id-ID')}
+                          </div>
+                          <p className="text-xs text-muted mt-1">
+                            Jam kerja selamat staf &amp; pekerja lapangan
+                          </p>
+                        </>
+                      )}
                     </div>
-                    <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#1E8E3E]">0 LTI · Zero Fatality</span>
-                      <span className="text-[#5F6368]">Target</span>
+                    <div className="pt-3 border-t border-paper-3 flex items-center justify-between text-xs">
+                      <span className="font-medium text-green">
+                        {realStats.manhours.hasData
+                          ? `${realStats.manhours.lti} LTI tercatat`
+                          : 'Belum ada data kecelakaan'}
+                      </span>
+                      <span className="text-muted">Target: Zero LTI</span>
                     </div>
                   </div>
 
                   {/* KPI 2: TRIR & LTIFR */}
-                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#5F6368]">TRIR &amp; LTIFR</span>
-                      <div className="w-8 h-8 rounded-full bg-[#E6F4EA] text-[#1E8E3E] flex items-center justify-center shrink-0">
-                        <ShieldCheck className="w-4 h-4" />
-                      </div>
+                      <span className="text-xs font-medium text-muted">TRIR &amp; LTIFR</span>
+                      <ShieldCheck className="w-4 h-4 text-green shrink-0" />
                     </div>
                     <div className="my-3.5">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-                          {computedStats.trir.toFixed(2)}
-                        </span>
-                        <span className="text-[#DADCE0]">/</span>
-                        <span className="font-display text-xl font-medium text-[#5F6368] tabular-nums">
-                          {computedStats.ltifr.toFixed(2)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#5F6368] mt-1">
-                        0 Kecelakaan Kerja Berat (Recordable)
-                      </p>
+                      {realStats.manhours.trir === null ? (
+                        <>
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
+                            — / —
+                          </div>
+                          <p className="text-xs text-muted mt-1">
+                            TRIR &amp; LTIFR terhitung setelah man-hours diisi.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
+                              {realStats.manhours.trir.toFixed(2)}
+                            </span>
+                            <span className="text-rule">/</span>
+                            <span className="text-xl font-medium text-muted tabular-nums">
+                              {realStats.manhours.ltifr === null
+                                ? '—'
+                                : realStats.manhours.ltifr.toFixed(2)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted mt-1 tabular-nums">
+                            {realStats.manhours.recordable} kecelakaan recordable tercatat
+                          </p>
+                        </>
+                      )}
                     </div>
-                    <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#1E8E3E]">Zero Accident</span>
-                      <span className="text-[#5F6368]">SMK3 PP 50</span>
+                    <div className="pt-3 border-t border-paper-3 flex items-center justify-between text-xs">
+                      <span className="font-medium text-green">
+                        {!realStats.manhours.hasData
+                          ? 'Belum ada data'
+                          : realStats.manhours.recordable === 0 && realStats.manhours.lti === 0
+                            ? 'Zero Accident'
+                            : 'Perlu tindak lanjut'}
+                      </span>
+                      <span className="text-muted">SMK3 PP 50</span>
                     </div>
                   </div>
 
                   {/* KPI 3: CAPA Closure Rate */}
-                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#5F6368]">
+                      <span className="text-xs font-medium text-muted">
                         Inspeksi K3 &amp; CAPA
                       </span>
-                      <div className="w-8 h-8 rounded-full bg-[#FEF7E0] text-[#E37400] flex items-center justify-center shrink-0">
-                        <ClipboardCheck className="w-4 h-4" />
-                      </div>
+                      <ClipboardCheck className="w-4 h-4 text-warn shrink-0" />
                     </div>
                     <div className="my-3.5">
-                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-                        {zoneCapaStats.rate.toFixed(1).replace('.', ',')}%
-                      </div>
-                      <p className="text-xs text-[#5F6368] mt-1 tabular-nums">
-                        {zoneCapaStats.closedCount} dari {zoneCapaStats.totalCount} temuan lapangan
-                        ditutup
-                      </p>
+                      {zoneCapaStats.rate === null ? (
+                        <>
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
+                            —
+                          </div>
+                          <p className="text-xs text-muted mt-1 tabular-nums">
+                            Belum ada temuan pada periode ini
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
+                            {zoneCapaStats.rate.toFixed(1).replace('.', ',')}%
+                          </div>
+                          <p className="text-xs text-muted mt-1 tabular-nums">
+                            {zoneCapaStats.closedCount} dari {zoneCapaStats.totalCount} temuan
+                            lapangan ditutup
+                          </p>
+                        </>
+                      )}
                     </div>
-                    <div className="pt-3 border-t border-[#F1F3F4]">
-                      <div className="w-full bg-[#F1F3F4] rounded-full h-1.5 overflow-hidden">
+                    <div className="pt-3 border-t border-paper-3">
+                      <div className="w-full bg-paper-3 rounded-md h-1.5 overflow-hidden">
                         <div
-                          className="bg-[#1A73E8] h-1.5 rounded-full transition-all duration-300"
-                          style={{ width: `${zoneCapaStats.rate}%` }}
+                          className="bg-accent h-1.5 rounded-md transition-transform duration-200"
+                          style={{ width: `${zoneCapaStats.rate ?? 0}%` }}
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* KPI 4: APD, PTW & SIO Compliance */}
-                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#E8EAED] hover:border-[#DADCE0] transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#5F6368]">
+                      <span className="text-xs font-medium text-muted">
                         Kepatuhan APD &amp; SIO
                       </span>
-                      <div className="w-8 h-8 rounded-full bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
-                        <Truck className="w-4 h-4" />
-                      </div>
+                      <Truck className="w-4 h-4 text-accent-deep shrink-0" />
                     </div>
                     <div className="my-3.5">
-                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#202124] tabular-nums">
-                        {computedStats.compliance.toFixed(1).replace('.', ',')}%
-                      </div>
-                      <p className="text-xs text-[#5F6368] mt-1">
-                        Excavator, Vibro Roller, Crane &amp; Mixer Truck
-                      </p>
+                      {realStats.compliance.rate === null ? (
+                        <>
+                          <div className="text-2xl font-semibold tracking-tight text-muted tabular-nums">
+                            —
+                          </div>
+                          <p className="text-xs text-muted mt-1">
+                            Belum ada personel bersertifikat tercatat di zona ini
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
+                            {realStats.compliance.rate.toFixed(1).replace('.', ',')}%
+                          </div>
+                          <p className="text-xs text-muted mt-1 tabular-nums">
+                            {realStats.compliance.compliant} dari{' '}
+                            {realStats.compliance.withCerts} personel bersertifikat aktif
+                          </p>
+                        </>
+                      )}
                     </div>
-                    <div className="pt-3 border-t border-[#F1F3F4] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#1E8E3E]">100% Berlisensi</span>
-                      <span className="text-[#5F6368]">P2H Rutin</span>
+                    <div className="pt-3 border-t border-paper-3 flex items-center justify-between text-xs">
+                      <span className="font-medium text-green">
+                        {realStats.compliance.rate === null
+                          ? 'Belum ada data sertifikasi'
+                          : 'Sertifikasi K3 & SIO aktif'}
+                      </span>
+                      <span className="text-muted">P2H Rutin</span>
                     </div>
                   </div>
                 </section>
               )}
 
               {/* 2. Interactive Chart.js Graphs */}
-              <ChartsSection stats={computedStats} visible={showOverview} />
+              <ChartsSection
+                trend={realStats.trend}
+                hazardSlices={realStats.hazardSlices}
+                periodLabel={periodDisplayLabel}
+                visible={showOverview}
+                isReadOnly={isReadOnly}
+                onManageHazards={() => setHazardManagerOpen(true)}
+              />
 
               {/* 3. CAPA Inspection Log */}
               {showCapa && (
                 <CapaTable
-                  items={capaItems}
+                  items={filteredCapa}
                   currentZone={currentZone}
                   currentFilter={currentCapaFilter}
                   isReadOnly={isReadOnly}
@@ -1399,6 +1635,7 @@ export default function App() {
                   onToggleStatus={handleToggleCapaStatus}
                   onOpenLightbox={(id) => setLightboxItemId(id)}
                   onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
+                  onDelete={handleDeleteCapa}
                 />
               )}
 
@@ -1411,16 +1648,22 @@ export default function App() {
                   isReadOnly={isReadOnly}
                   onOpenAddModal={() => !isReadOnly && setAparFormOpen(true)}
                   onSaveInspection={handleSaveAparInspection}
+                  onDelete={handleDeleteApar}
                 />
               )}
 
-              {/* 5. Dokumen & Administrasi K3 (JSA, PTW, Checklist, HIRADC, SOP, TBM) */}
+              {/* 5. Dokumen & Administrasi K3 (Template & Arsip, jenis dokumen bebas) */}
               {showDocs && (
                 <K3DocumentsSection
                   documents={k3Docs}
                   currentZone={currentZone}
                   isReadOnly={isReadOnly}
-                  onOpenAddModal={() => !isReadOnly && setK3DocFormOpen(true)}
+                  onOpenAddModal={(kind) => {
+                    if (isReadOnly) return;
+                    setK3DocFormKind(kind);
+                    setEditingK3Doc(null);
+                    setK3DocFormOpen(true);
+                  }}
                   onOpenDetailModal={(docNum) => setDetailK3DocNumber(docNum)}
                   onUploadAttachment={handleUpdateK3DocAttachment}
                   onNotify={showToast}
@@ -1435,17 +1678,18 @@ export default function App() {
                   isReadOnly={isReadOnly}
                   onOpenAddModal={() => !isReadOnly && setEmployeeFormOpen(true)}
                   onOpenDetailModal={(nrp) => setDetailEmployeeNrp(nrp)}
+                  onDelete={handleDeleteEmployee}
                 />
               )}
             </main>
 
             {/* Clean Footer */}
-            <footer className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 mt-4 border-t border-[#E8EAED] w-full">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5F6368]">
+            <footer className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 mt-4 border-t border-rule w-full">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
                 <p>
                   HSE Workspace — Proyek Konstruksi Jalan Tol PT. Daya Mulia Turangga (PT. DMT).
                 </p>
-                <p>SMK3 PP No. 50/2012 · Permenaker K3 Konstruksi · ISO 45001:2018</p>
+                <p>SMK3 PP No. 50/2012 — Permenaker K3 Konstruksi — ISO 45001:2018</p>
               </div>
             </footer>
           </div>
@@ -1456,8 +1700,8 @@ export default function App() {
       {!isReadOnly && (
         <ReportModal
           isOpen={reportModalOpen}
-          currentZone={currentZone}
           nextIdNumber={nextCapaNumber}
+          hazardCategories={hazardCategories}
           onClose={() => setReportModalOpen(false)}
           onSubmit={handleAddCapa}
           onNotify={showToast}
@@ -1467,7 +1711,6 @@ export default function App() {
       {!isReadOnly && (
         <AparFormModal
           isOpen={aparFormOpen}
-          currentZone={currentZone}
           defaultInspector={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
           nextSequenceNumber={nextAparNumber}
           onClose={() => setAparFormOpen(false)}
@@ -1480,20 +1723,28 @@ export default function App() {
         <K3DocumentFormModal
           isOpen={k3DocFormOpen}
           currentZone={currentZone}
-          defaultPreparedBy={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
-          nextSequenceNumber={nextK3DocNumber}
-          onClose={() => setK3DocFormOpen(false)}
+          defaultKind={k3DocFormKind}
+          editingDoc={editingK3Doc}
+          onClose={() => {
+            setK3DocFormOpen(false);
+            setEditingK3Doc(null);
+          }}
           onSubmit={handleAddK3Doc}
+          onUpdate={handleUpdateK3Doc}
           onNotify={showToast}
         />
       )}
 
       <K3DocumentDetailModal
         documentItem={activeDetailK3Doc}
-        approverName={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
         isReadOnly={isReadOnly}
         onClose={() => setDetailK3DocNumber(null)}
-        onUpdateStatus={handleUpdateK3DocStatus}
+        onEdit={(doc) => {
+          setDetailK3DocNumber(null);
+          setK3DocFormKind(doc.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE');
+          setEditingK3Doc(doc);
+          setK3DocFormOpen(true);
+        }}
         onUploadAttachment={handleUpdateK3DocAttachment}
         onDelete={handleDeleteK3Doc}
         onNotify={showToast}
@@ -1530,6 +1781,30 @@ export default function App() {
           onClose={() => setCloudSettingsOpen(false)}
           onSaveUrl={handleSaveCloudUrl}
           onDisconnect={handleDisconnectCloud}
+          onNotify={showToast}
+        />
+      )}
+
+      {!isReadOnly && (
+        <HazardCategoryManager
+          isOpen={hazardManagerOpen}
+          categories={hazardCategories}
+          usageCounts={hazardUsageCounts}
+          onSave={handleSaveHazardCategories}
+          onClose={() => setHazardManagerOpen(false)}
+          onNotify={showToast}
+        />
+      )}
+
+      {!isReadOnly && (
+        <ManHoursModal
+          isOpen={manHoursOpen}
+          currentZone={currentZone}
+          currentPeriod={currentPeriod}
+          existingRecords={manHoursRecords}
+          onClose={() => setManHoursOpen(false)}
+          onSubmit={handleSaveManHours}
+          onDelete={handleDeleteManHours}
           onNotify={showToast}
         />
       )}

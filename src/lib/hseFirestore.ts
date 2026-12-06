@@ -1,10 +1,9 @@
 import type { User } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
-  getDocs,
-  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -13,20 +12,14 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import {
-  buildInitialAparItems,
-  buildInitialK3Documents,
-  initialBaseStats,
-  initialCapaItems,
-  initialEmployees,
-} from '../data/initialData';
 import type {
   AparChecklist,
   AparRecord,
-  BaseStatsMap,
   CapaItem,
   EmployeeRecord,
+  HazardCategory,
   K3DocumentRecord,
+  ManHoursRecord,
 } from '../types/hse';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
@@ -45,6 +38,10 @@ export const BLUEPRINT_LIMITS = {
   MAX_CHILDREN: 10,
   MAX_CERTS: 15,
   MAX_K3DOC_CONTROLS: 10,
+  MAX_HAZARD_CATEGORIES: 20,
+  MAX_HAZARD_LABEL: 80,
+  MAX_MANHOURS: 100000000,
+  MAX_MANHOURS_NOTE: 200,
 };
 
 function clamp(val: string | null | undefined, max: number): string {
@@ -198,18 +195,11 @@ function buildAparPayload(ownerId: string, apar: AparRecord, includeCreatedAt: b
     inspector: clamp(apar.inspector, 120) || 'Tim HSE PT. DMT',
     checklist: sanitizeAparChecklist(apar.checklist),
     notes: clamp(apar.notes, 400),
+    photo: typeof apar.photo === 'string' ? apar.photo : '',
     updatedAt: serverTimestamp(),
   };
 
   return includeCreatedAt ? { ...base, createdAt: serverTimestamp() } : base;
-}
-
-function sanitizeK3DocControls(controls?: string[]): string[] {
-  if (!Array.isArray(controls)) return [];
-  return controls
-    .map((item) => clamp(item, 200))
-    .filter(Boolean)
-    .slice(0, BLUEPRINT_LIMITS.MAX_K3DOC_CONTROLS);
 }
 
 function buildK3DocumentPayload(
@@ -222,36 +212,24 @@ function buildK3DocumentPayload(
     'K3-DMT',
     BLUEPRINT_LIMITS.MAX_K3DOC_NUMBER
   );
+  // Jenis dokumen bebas diisi manual: simpan apa adanya (maks 50 karakter).
   const safeCategory: K3DocumentRecord['category'] =
-    docItem.category === 'PTW' ||
-    docItem.category === 'CHECKLIST' ||
-    docItem.category === 'HIRADC' ||
-    docItem.category === 'SOP' ||
-    docItem.category === 'TBM'
-      ? docItem.category
-      : 'JSA';
+    (docItem.category || '').trim().slice(0, 50) || 'Dokumen K3';
   const safeZone: K3DocumentRecord['zone'] =
     docItem.zone === 'EARTHWORK' || docItem.zone === 'BRIDGE' || docItem.zone === 'PLANT'
       ? docItem.zone
       : 'ALL';
-  const safeStatus: K3DocumentRecord['status'] =
-    docItem.status === 'REVIEW' || docItem.status === 'EXPIRED' ? docItem.status : 'ACTIVE';
 
+  // Model baru yang simpel: jenis (template/arsip), kategori, judul,
+  // deskripsi singkat, dan berkas. Field lama tidak lagi ditulis dokumen baru.
   const base = {
     ownerId,
     docNumber: safeDocNumber,
+    kind: docItem.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE',
     category: safeCategory,
     title: clamp(docItem.title, 160) || 'Dokumen K3 PT. DMT',
     zone: safeZone,
-    workLocation: clamp(docItem.workLocation, 140),
-    revision: clamp(docItem.revision, 20) || 'Rev. 00',
-    issueDate: clamp(docItem.issueDate, 20) || '2026-11-01',
-    validUntil: clamp(docItem.validUntil, 20),
-    preparedBy: clamp(docItem.preparedBy, 120) || 'Tim HSE PT. DMT',
-    approvedBy: clamp(docItem.approvedBy, 120),
-    status: safeStatus,
-    summary: clamp(docItem.summary, 600),
-    keyControls: sanitizeK3DocControls(docItem.keyControls),
+    description: clamp(docItem.description || docItem.summary || '', 600),
     fileName: clamp(docItem.fileName, 140),
     fileData: clamp(docItem.fileData, BLUEPRINT_LIMITS.MAX_K3DOC_FILE_DATA_CHARS),
     updatedAt: serverTimestamp(),
@@ -260,7 +238,63 @@ function buildK3DocumentPayload(
   return includeCreatedAt ? { ...base, createdAt: serverTimestamp() } : base;
 }
 
-export async function ensureUserWorkspaceAndSeed(user: User): Promise<void> {
+function sanitizeHazardCategoryList(categories: HazardCategory[]): HazardCategory[] {
+  const cleaned: HazardCategory[] = [];
+  const seen = new Set<string>();
+  for (const category of (categories || []).slice(0, BLUEPRINT_LIMITS.MAX_HAZARD_CATEGORIES)) {
+    const id = sanitizeDocId(category.id, 'kategori', 40);
+    const label = clamp(category.label, BLUEPRINT_LIMITS.MAX_HAZARD_LABEL);
+    const color = /^#[0-9A-Fa-f]{6}$/.test((category.color || '').trim())
+      ? category.color.trim()
+      : '#5A625C';
+    if (!id || !label || seen.has(id)) continue;
+    seen.add(id);
+    cleaned.push({ id, label, color });
+  }
+  return cleaned;
+}
+
+function buildHazardCategoriesPayload(
+  ownerId: string,
+  categories: HazardCategory[],
+  includeCreatedAt: boolean
+) {
+  const base = {
+    ownerId,
+    id: 'hazardCategories',
+    categories: sanitizeHazardCategoryList(categories),
+    updatedAt: serverTimestamp(),
+  };
+  return includeCreatedAt ? { ...base, createdAt: serverTimestamp() } : base;
+}
+
+function buildManHoursPayload(ownerId: string, record: ManHoursRecord, includeCreatedAt: boolean) {
+  const safeZone: ManHoursRecord['zone'] =
+    record.zone === 'BRIDGE' || record.zone === 'PLANT' ? record.zone : 'EARTHWORK';
+  const period = /^\d{4}-\d{2}$/.test(record.period || '') ? record.period : '';
+  const safeId = `${safeZone}_${period || '0000-00'}`;
+  const num = (value: number, max: number) =>
+    Number.isFinite(value) ? Math.max(0, Math.min(max, Math.floor(value))) : 0;
+  const base = {
+    ownerId,
+    id: safeId,
+    zone: safeZone,
+    period,
+    manhours: num(record.manhours, BLUEPRINT_LIMITS.MAX_MANHOURS),
+    recordable: num(record.recordable, 10000),
+    lti: num(record.lti, 10000),
+    note: clamp(record.note, BLUEPRINT_LIMITS.MAX_MANHOURS_NOTE),
+    updatedAt: serverTimestamp(),
+  };
+  return includeCreatedAt ? { ...base, createdAt: serverTimestamp() } : base;
+}
+
+/**
+ * Buat profil ruang kerja pengguna. Ruang kerja baru dimulai KOSONG — tidak
+ * ada lagi seeding data dummy (CAPA, APAR, dokumen, karyawan, atau stats
+ * simulasi). Pengguna mengisi data nyata lewat tombol tambah yang sudah ada.
+ */
+export async function ensureUserWorkspace(user: User): Promise<void> {
   const uid = user.uid;
   const userPath = `users/${uid}`;
   const userRef = doc(db, 'users', uid);
@@ -280,44 +314,13 @@ export async function ensureUserWorkspaceAndSeed(user: User): Promise<void> {
 
   if (!snap.exists()) {
     try {
-      const batch = writeBatch(db);
-      batch.set(userRef, {
+      await setDoc(userRef, {
         uid,
         ...profileFields,
-        seeded: true,
+        seeded: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-
-      for (const item of initialCapaItems) {
-        const capaRef = doc(db, 'users', uid, 'capa', item.id);
-        batch.set(capaRef, buildCapaPayload(uid, item, true));
-      }
-
-      for (const emp of initialEmployees) {
-        const empRef = doc(db, 'users', uid, 'employees', emp.nrp);
-        batch.set(empRef, buildEmployeePayload(uid, emp, true));
-      }
-
-      for (const apar of buildInitialAparItems()) {
-        const aparRef = doc(db, 'users', uid, 'apar', apar.code);
-        batch.set(aparRef, buildAparPayload(uid, apar, true));
-      }
-
-      for (const k3Doc of buildInitialK3Documents()) {
-        const k3DocRef = doc(db, 'users', uid, 'k3docs', k3Doc.docNumber);
-        batch.set(k3DocRef, buildK3DocumentPayload(uid, k3Doc, true));
-      }
-
-      const statsRef = doc(db, 'users', uid, 'stats', 'default');
-      batch.set(statsRef, {
-        ownerId: uid,
-        zones: initialBaseStats,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, userPath);
     }
@@ -330,42 +333,6 @@ export async function ensureUserWorkspaceAndSeed(user: User): Promise<void> {
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, userPath);
     }
-
-    // Migrate existing workspaces that were seeded before the APAR module existed
-    const aparPath = `users/${uid}/apar`;
-    try {
-      const existingAparSnap = await getDocs(
-        query(collection(db, 'users', uid, 'apar'), where('ownerId', '==', uid), limit(1))
-      );
-      if (existingAparSnap.empty) {
-        const aparBatch = writeBatch(db);
-        for (const apar of buildInitialAparItems()) {
-          const aparRef = doc(db, 'users', uid, 'apar', apar.code);
-          aparBatch.set(aparRef, buildAparPayload(uid, apar, true));
-        }
-        await aparBatch.commit();
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, aparPath);
-    }
-
-    // Migrate existing workspaces that were seeded before the K3 Documents module existed
-    const k3DocsPath = `users/${uid}/k3docs`;
-    try {
-      const existingDocsSnap = await getDocs(
-        query(collection(db, 'users', uid, 'k3docs'), where('ownerId', '==', uid), limit(1))
-      );
-      if (existingDocsSnap.empty) {
-        const docsBatch = writeBatch(db);
-        for (const k3Doc of buildInitialK3Documents()) {
-          const k3DocRef = doc(db, 'users', uid, 'k3docs', k3Doc.docNumber);
-          docsBatch.set(k3DocRef, buildK3DocumentPayload(uid, k3Doc, true));
-        }
-        await docsBatch.commit();
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, k3DocsPath);
-    }
   }
 }
 
@@ -374,7 +341,6 @@ export interface WorkspaceSubscriptionCallbacks {
   onEmployeesChange: (employees: EmployeeRecord[]) => void;
   onAparChange: (items: AparRecord[]) => void;
   onK3DocsChange: (docs: K3DocumentRecord[]) => void;
-  onStatsChange: (stats: BaseStatsMap) => void;
   onError: (err: Error) => void;
 }
 
@@ -386,13 +352,11 @@ export function subscribeToWorkspaceData(
   const empPath = `users/${uid}/employees`;
   const aparPath = `users/${uid}/apar`;
   const k3DocsPath = `users/${uid}/k3docs`;
-  const statsPath = `users/${uid}/stats/default`;
 
   const capaQuery = query(collection(db, 'users', uid, 'capa'), where('ownerId', '==', uid));
   const empQuery = query(collection(db, 'users', uid, 'employees'), where('ownerId', '==', uid));
   const aparQuery = query(collection(db, 'users', uid, 'apar'), where('ownerId', '==', uid));
   const k3DocsQuery = query(collection(db, 'users', uid, 'k3docs'), where('ownerId', '==', uid));
-  const statsRef = doc(db, 'users', uid, 'stats', 'default');
 
   const unsubCapa = onSnapshot(
     capaQuery,
@@ -517,6 +481,7 @@ export function subscribeToWorkspaceData(
           inspector: String(data.inspector || ''),
           checklist: sanitizeAparChecklist(data.checklist),
           notes: String(data.notes || ''),
+          photo: typeof data.photo === 'string' ? data.photo : null,
         };
       });
       // Sort by soonest expiry date first so urgent units stay visible
@@ -542,11 +507,18 @@ export function subscribeToWorkspaceData(
           createdMs,
           doc: {
             docNumber: String(data.docNumber || d.id),
-            category: (data.category || 'JSA') as K3DocumentRecord['category'],
+            // Dokumen lama tanpa kind diperlakukan sebagai arsip.
+            kind: (data.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE') as K3DocumentRecord['kind'],
+            category: (String(data.category || '').trim() ||
+              'JSA') as K3DocumentRecord['category'],
             title: String(data.title || ''),
             zone: (data.zone || 'ALL') as K3DocumentRecord['zone'],
+            // Deskripsi dokumen lama diambil dari ringkasan (summary) yang dulu diisi.
+            description: String(data.description || data.summary || ''),
+            fileName: String(data.fileName || ''),
+            fileData: String(data.fileData || ''),
             workLocation: String(data.workLocation || ''),
-            revision: String(data.revision || 'Rev. 00'),
+            revision: String(data.revision || ''),
             issueDate: String(data.issueDate || ''),
             validUntil: String(data.validUntil || ''),
             preparedBy: String(data.preparedBy || ''),
@@ -556,14 +528,12 @@ export function subscribeToWorkspaceData(
             keyControls: Array.isArray(data.keyControls)
               ? data.keyControls.map((c) => String(c))
               : [],
-            fileName: String(data.fileName || ''),
-            fileData: String(data.fileData || ''),
           } satisfies K3DocumentRecord,
         };
       });
       rows.sort((a, b) => {
         if (b.createdMs !== a.createdMs) return b.createdMs - a.createdMs;
-        return b.doc.issueDate.localeCompare(a.doc.issueDate) || a.doc.docNumber.localeCompare(b.doc.docNumber);
+        return (b.doc.issueDate || '').localeCompare(a.doc.issueDate || '') || a.doc.docNumber.localeCompare(b.doc.docNumber);
       });
       callbacks.onK3DocsChange(rows.map((r) => r.doc));
     },
@@ -576,53 +546,58 @@ export function subscribeToWorkspaceData(
     }
   );
 
-  const unsubStats = onSnapshot(
-    statsRef,
-    (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        if (data?.zones) {
-          callbacks.onStatsChange(data.zones as BaseStatsMap);
-        }
-      }
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.GET, statsPath);
-      } catch (wrapped) {
-        callbacks.onError(wrapped as Error);
-      }
-    }
-  );
-
   return () => {
     unsubCapa();
     unsubEmp();
     unsubApar();
     unsubK3Docs();
-    unsubStats();
   };
 }
 
-export async function createCapaInFirestore(
-  uid: string,
-  entry: CapaItem,
-  updatedStats: BaseStatsMap
-): Promise<void> {
+export async function createCapaInFirestore(uid: string, entry: CapaItem): Promise<void> {
   const safeId = sanitizeDocId(entry.id, 'DMT-HSE', BLUEPRINT_LIMITS.MAX_CAPA_ID);
   const capaPath = `users/${uid}/capa/${safeId}`;
-  const statsPath = `users/${uid}/stats/default`;
 
   try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'users', uid, 'capa', safeId), buildCapaPayload(uid, { ...entry, id: safeId }, true));
-    batch.update(doc(db, 'users', uid, 'stats', 'default'), {
-      zones: updatedStats,
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
+    await setDoc(
+      doc(db, 'users', uid, 'capa', safeId),
+      buildCapaPayload(uid, { ...entry, id: safeId }, true)
+    );
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `${capaPath} | ${statsPath}`);
+    handleFirestoreError(error, OperationType.CREATE, capaPath);
+  }
+}
+
+export async function deleteCapaInFirestore(uid: string, capaId: string): Promise<void> {
+  const safeId = sanitizeDocId(capaId, 'DMT-HSE', BLUEPRINT_LIMITS.MAX_CAPA_ID);
+  const capaPath = `users/${uid}/capa/${safeId}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'capa', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, capaPath);
+  }
+}
+
+export async function deleteAparInFirestore(uid: string, aparCode: string): Promise<void> {
+  const safeCode = sanitizeDocId(aparCode, 'APAR-DMT', BLUEPRINT_LIMITS.MAX_APAR_CODE);
+  const aparPath = `users/${uid}/apar/${safeCode}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'apar', safeCode));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, aparPath);
+  }
+}
+
+export async function deleteEmployeeInFirestore(uid: string, nrp: string): Promise<void> {
+  const safeNrp = sanitizeDocId(nrp, 'DMT-2026', BLUEPRINT_LIMITS.MAX_NRP);
+  const empPath = `users/${uid}/employees/${safeNrp}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'employees', safeNrp));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, empPath);
   }
 }
 
@@ -733,31 +708,43 @@ export async function createK3DocumentInFirestore(
   }
 }
 
-export async function updateK3DocumentStatusInFirestore(
+/**
+ * Ubah isi dokumen K3: jenis (template/arsip), kategori, judul, deskripsi
+ * singkat, dan/atau berkas. Id dokumen (docNumber) tidak berubah.
+ */
+export async function updateK3DocumentInFirestore(
   uid: string,
   docNumber: string,
   updates: {
-    status: K3DocumentRecord['status'];
-    approvedBy?: string;
-    validUntil?: string;
-    revision?: string;
+    kind?: K3DocumentRecord['kind'];
+    category?: K3DocumentRecord['category'];
+    title?: string;
+    description?: string;
+    fileName?: string;
+    fileData?: string;
   }
 ): Promise<void> {
   const safeDocNumber = sanitizeDocId(docNumber, 'K3-DMT', BLUEPRINT_LIMITS.MAX_K3DOC_NUMBER);
   const docPath = `users/${uid}/k3docs/${safeDocNumber}`;
 
-  const payload: Record<string, unknown> = {
-    status: updates.status,
-    updatedAt: serverTimestamp(),
-  };
-  if (typeof updates.approvedBy === 'string') {
-    payload.approvedBy = clamp(updates.approvedBy, 120);
+  const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (updates.kind === 'TEMPLATE' || updates.kind === 'ARCHIVE') {
+    payload.kind = updates.kind;
   }
-  if (typeof updates.validUntil === 'string') {
-    payload.validUntil = clamp(updates.validUntil, 20);
+  if (typeof updates.category === 'string') {
+    payload.category = updates.category.trim().slice(0, 50) || 'Dokumen K3';
   }
-  if (typeof updates.revision === 'string') {
-    payload.revision = clamp(updates.revision, 20);
+  if (typeof updates.title === 'string') {
+    payload.title = clamp(updates.title, 160) || 'Dokumen K3 PT. DMT';
+  }
+  if (typeof updates.description === 'string') {
+    payload.description = clamp(updates.description, 600);
+  }
+  if (typeof updates.fileName === 'string') {
+    payload.fileName = clamp(updates.fileName, 140);
+  }
+  if (typeof updates.fileData === 'string') {
+    payload.fileData = clamp(updates.fileData, BLUEPRINT_LIMITS.MAX_K3DOC_FILE_DATA_CHARS);
   }
 
   try {
@@ -802,83 +789,138 @@ export async function deleteK3DocumentInFirestore(uid: string, docNumber: string
   }
 }
 
-export async function resetWorkspaceInFirestore(
+export interface HazardCategoriesSubscriptionCallbacks {
+  /** categories = null bila dokumen belum ada di Firestore (pakai default lokal). */
+  onChange: (categories: HazardCategory[] | null) => void;
+  onError: (err: Error) => void;
+}
+
+export function subscribeToHazardCategories(
   uid: string,
-  existingCapaIds: string[],
-  existingEmployeeNrps: string[],
-  existingAparCodes: string[] = [],
-  existingK3DocNumbers: string[] = []
+  callbacks: HazardCategoriesSubscriptionCallbacks
+): () => void {
+  const settingsPath = `users/${uid}/settings/hazardCategories`;
+  const settingsRef = doc(db, 'users', uid, 'settings', 'hazardCategories');
+
+  return onSnapshot(
+    settingsRef,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        callbacks.onChange(null);
+        return;
+      }
+      const data = snapshot.data();
+      const categories = Array.isArray(data.categories)
+        ? sanitizeHazardCategoryList(data.categories as HazardCategory[])
+        : [];
+      callbacks.onChange(categories);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, settingsPath);
+      } catch (wrapped) {
+        callbacks.onError(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function saveHazardCategories(
+  uid: string,
+  categories: HazardCategory[]
 ): Promise<void> {
-  const basePath = `users/${uid}`;
+  const settingsPath = `users/${uid}/settings/hazardCategories`;
+  const settingsRef = doc(db, 'users', uid, 'settings', 'hazardCategories');
+
   try {
-    const seededApar = buildInitialAparItems();
-    const seededK3Docs = buildInitialK3Documents();
-    const allCapaIds = new Set<string>([
-      ...existingCapaIds,
-      ...initialCapaItems.map((i) => i.id),
-    ]);
-    const allEmployeeNrps = new Set<string>([
-      ...existingEmployeeNrps,
-      ...initialEmployees.map((e) => e.nrp),
-    ]);
-    const allAparCodes = new Set<string>([
-      ...existingAparCodes,
-      ...seededApar.map((a) => a.code),
-    ]);
-    const allK3DocNumbers = new Set<string>([
-      ...existingK3DocNumbers,
-      ...seededK3Docs.map((d) => d.docNumber),
-    ]);
-
-    // Step 1: Delete all existing subcollection documents so fresh creates satisfy immutable createdAt rules
-    const deleteBatch = writeBatch(db);
-    for (const id of allCapaIds) {
-      const safeId = sanitizeDocId(id, 'DMT-HSE', BLUEPRINT_LIMITS.MAX_CAPA_ID);
-      deleteBatch.delete(doc(db, 'users', uid, 'capa', safeId));
+    const snap = await getDoc(settingsRef);
+    if (snap.exists()) {
+      await updateDoc(settingsRef, {
+        categories: sanitizeHazardCategoryList(categories),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(settingsRef, buildHazardCategoriesPayload(uid, categories, true));
     }
-    for (const nrp of allEmployeeNrps) {
-      const safeNrp = sanitizeDocId(nrp, 'DMT-2026', BLUEPRINT_LIMITS.MAX_NRP);
-      deleteBatch.delete(doc(db, 'users', uid, 'employees', safeNrp));
-    }
-    for (const code of allAparCodes) {
-      const safeCode = sanitizeDocId(code, 'APAR-DMT', BLUEPRINT_LIMITS.MAX_APAR_CODE);
-      deleteBatch.delete(doc(db, 'users', uid, 'apar', safeCode));
-    }
-    for (const docNum of allK3DocNumbers) {
-      const safeNum = sanitizeDocId(docNum, 'K3-DMT', BLUEPRINT_LIMITS.MAX_K3DOC_NUMBER);
-      deleteBatch.delete(doc(db, 'users', uid, 'k3docs', safeNum));
-    }
-    deleteBatch.delete(doc(db, 'users', uid, 'stats', 'default'));
-    await deleteBatch.commit();
-
-    // Step 2: Re-seed initial simulation data cleanly as fresh documents
-    const seedBatch = writeBatch(db);
-    for (const item of initialCapaItems) {
-      seedBatch.set(doc(db, 'users', uid, 'capa', item.id), buildCapaPayload(uid, item, true));
-    }
-    for (const emp of initialEmployees) {
-      seedBatch.set(
-        doc(db, 'users', uid, 'employees', emp.nrp),
-        buildEmployeePayload(uid, emp, true)
-      );
-    }
-    for (const apar of seededApar) {
-      seedBatch.set(doc(db, 'users', uid, 'apar', apar.code), buildAparPayload(uid, apar, true));
-    }
-    for (const k3Doc of seededK3Docs) {
-      seedBatch.set(
-        doc(db, 'users', uid, 'k3docs', k3Doc.docNumber),
-        buildK3DocumentPayload(uid, k3Doc, true)
-      );
-    }
-    seedBatch.set(doc(db, 'users', uid, 'stats', 'default'), {
-      ownerId: uid,
-      zones: initialBaseStats,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    await seedBatch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, basePath);
+    handleFirestoreError(error, OperationType.WRITE, settingsPath);
+  }
+}
+
+export interface ManHoursSubscriptionCallbacks {
+  onChange: (records: ManHoursRecord[]) => void;
+  onError: (err: Error) => void;
+}
+
+export function subscribeToManHours(
+  uid: string,
+  callbacks: ManHoursSubscriptionCallbacks
+): () => void {
+  const manHoursPath = `users/${uid}/manhours`;
+  const manHoursQuery = query(
+    collection(db, 'users', uid, 'manhours'),
+    where('ownerId', '==', uid)
+  );
+
+  return onSnapshot(
+    manHoursQuery,
+    (snapshot) => {
+      const records: ManHoursRecord[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id || d.id),
+          zone: (data.zone || 'EARTHWORK') as ManHoursRecord['zone'],
+          period: String(data.period || ''),
+          manhours: Number(data.manhours) || 0,
+          recordable: Number(data.recordable) || 0,
+          lti: Number(data.lti) || 0,
+          note: String(data.note || ''),
+        };
+      });
+      records.sort((a, b) => a.id.localeCompare(b.id));
+      callbacks.onChange(records);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, manHoursPath);
+      } catch (wrapped) {
+        callbacks.onError(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function saveManHoursRecord(uid: string, record: ManHoursRecord): Promise<void> {
+  const payload = buildManHoursPayload(uid, record, true);
+  const safeId = sanitizeDocId(payload.id, 'MH', BLUEPRINT_LIMITS.MAX_ID);
+  const recordPath = `users/${uid}/manhours/${safeId}`;
+  const recordRef = doc(db, 'users', uid, 'manhours', safeId);
+
+  try {
+    const snap = await getDoc(recordRef);
+    if (snap.exists()) {
+      await updateDoc(recordRef, {
+        manhours: payload.manhours,
+        recordable: payload.recordable,
+        lti: payload.lti,
+        note: payload.note,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(recordRef, { ...payload, id: safeId });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, recordPath);
+  }
+}
+
+export async function deleteManHoursRecord(uid: string, recordId: string): Promise<void> {
+  const safeId = sanitizeDocId(recordId, 'MH', BLUEPRINT_LIMITS.MAX_ID);
+  const recordPath = `users/${uid}/manhours/${safeId}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'manhours', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, recordPath);
   }
 }
