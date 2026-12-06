@@ -107,35 +107,35 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
   };
 
   const inputClassName =
-    'w-full bg-[#F6F1E7] focus:bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3.5 py-2.5 text-sm text-[#28221B] placeholder:text-[#8A8172] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E]';
+    'w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent';
 
   return (
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#28221B]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
       role="dialog"
       aria-modal="true"
       aria-labelledby="manhours-modal-title"
     >
-      <div className="bg-paper-2 rounded-[14px] shadow-[var(--shadow-float)] border border-[#DDD5C2] max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-5 border-b border-[#EDE6D6] flex items-center justify-between shrink-0">
+      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0">
           <div>
             <h3
               id="manhours-modal-title"
-              className="font-display text-base font-semibold text-[#28221B]"
+              className="text-base font-semibold text-ink"
             >
               Input Man-Hours Bulanan
             </h3>
-            <p className="text-xs text-[#6E665C] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Satu catatan per zona per bulan — dipakai menghitung TRIR &amp; LTIFR
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-md text-[#6E665C] hover:text-[#28221B] hover:bg-[#EDE6D6] transition cursor-pointer shrink-0"
+            className="p-2 rounded-md text-muted hover:text-ink hover:bg-paper-3 transition cursor-pointer shrink-0"
             aria-label="Tutup input man-hours"
           >
             <X className="w-4 h-4" />
@@ -147,7 +147,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
             <div>
               <label
                 htmlFor="mh-zone"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Zona / STA Proyek
               </label>
@@ -169,7 +169,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
             <div>
               <label
                 htmlFor="mh-period"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Bulan
               </label>
@@ -187,7 +187,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
           <div>
             <label
               htmlFor="mh-manhours"
-              className="block text-xs font-medium text-[#453E36] mb-1.5"
+              className="block text-xs font-medium text-ink-2 mb-1.5"
             >
               Safe Man-Hours (jam kerja selamat)
             </label>
@@ -203,7 +203,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
               placeholder="Contoh: 80300"
               className={inputClassName}
             />
-            <p className="text-[11px] text-[#6E665C] mt-1">
+            <p className="text-xs text-muted mt-1">
               Total jam kerja seluruh personel di zona ini selama bulan tersebut.
             </p>
           </div>
@@ -212,7 +212,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
             <div>
               <label
                 htmlFor="mh-recordable"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Kecelakaan Recordable
               </label>
@@ -229,7 +229,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
               />
             </div>
             <div>
-              <label htmlFor="mh-lti" className="block text-xs font-medium text-[#453E36] mb-1.5">
+              <label htmlFor="mh-lti" className="block text-xs font-medium text-ink-2 mb-1.5">
                 Lost-Time Injury (LTI)
               </label>
               <input
@@ -247,7 +247,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
           </div>
 
           <div>
-            <label htmlFor="mh-note" className="block text-xs font-medium text-[#453E36] mb-1.5">
+            <label htmlFor="mh-note" className="block text-xs font-medium text-ink-2 mb-1.5">
               Catatan (opsional)
             </label>
             <input
@@ -261,7 +261,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
             />
           </div>
 
-          <p className="text-[11px] text-[#6E665C] leading-relaxed bg-[#F6F1E7] border border-[#DDD5C2] rounded-[10px] px-3.5 py-2.5">
+          <p className="text-xs text-muted leading-relaxed bg-paper border border-rule rounded-xl px-3.5 py-2.5">
             TRIR dihitung otomatis: recordable × 200.000 ÷ man-hours. LTIFR: LTI ×
             1.000.000 ÷ man-hours. Rekap tahunan menjumlahkan seluruh catatan bulanan
             di tahun tersebut.
@@ -272,7 +272,7 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium text-[#9E2B1E] hover:bg-[#F7E4D9] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium text-danger hover:bg-danger-soft transition cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Hapus catatan ini</span>
@@ -284,13 +284,13 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-md text-xs font-medium text-[#453E36] bg-paper-2 hover:bg-[#EDE6D6] border border-[#DDD5C2] transition cursor-pointer"
+                className="px-4 py-2 rounded-md text-xs font-medium text-ink-2 bg-paper-2 hover:bg-paper-3 border border-rule transition cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-md text-xs font-medium bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] transition cursor-pointer"
+                className="px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent-hover text-white transition cursor-pointer"
               >
                 Simpan Man-Hours
               </button>
