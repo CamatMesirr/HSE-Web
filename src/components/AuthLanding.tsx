@@ -10,6 +10,8 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { auth } from '../lib/firebase';
+import { AnimatedGroup } from './motion/animated-group';
+import { TextEffect } from './motion/text-effect';
 
 export const INTERNAL_AUTH_DOMAIN = 'hse-dmt.local';
 
@@ -102,10 +104,27 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onEnterGuestMode, onNo
 
       {/* Main split content */}
       <main className="max-w-5xl w-full mx-auto my-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-        {/* Left: copy and ruled figures */}
-        <div className="lg:col-span-7 space-y-6">
+        {/* Left: copy and ruled figures — pola Hero 7 Watermelon, disesuaikan:
+            judul dua baris satu warna (tanpa kata aksen), tanpa gambar latar,
+            tanpa nav item / pemilih bahasa / petunjuk scroll. */}
+        <AnimatedGroup
+          preset="fade"
+          variants={{
+            container: { visible: { transition: { staggerChildren: 0.05 } } },
+            item: {
+              hidden: { opacity: 0 },
+              visible: { opacity: 1, transition: { duration: 0.25, ease: 'easeOut' } },
+            },
+          }}
+          className="lg:col-span-7 space-y-6"
+        >
           <h1 className="text-3xl sm:text-4xl font-semibold text-ink leading-[1.15] [text-wrap:balance]">
-            Pantau keselamatan kerja lapangan dalam satu ruang kerja yang rapi.
+            <TextEffect as="span" per="word" preset="fade" speedReveal={2} className="block">
+              Pantau keselamatan kerja lapangan
+            </TextEffect>
+            <TextEffect as="span" per="word" preset="fade" speedReveal={2} delay={0.1} className="block">
+              dalam satu ruang kerja yang rapi.
+            </TextEffect>
           </h1>
 
           <p className="text-sm sm:text-[15px] text-muted leading-relaxed max-w-xl">
@@ -140,7 +159,7 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onEnterGuestMode, onNo
               </div>
             </div>
           </div>
-        </div>
+        </AnimatedGroup>
 
         {/* Right: notebook entry login card */}
         <div className="lg:col-span-5">
@@ -220,7 +239,7 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onEnterGuestMode, onNo
               <button
                 type="submit"
                 disabled={signingIn}
-                className="w-full h-10 px-5 bg-accent hover:bg-accent-hover text-white rounded-md text-sm font-medium transition-transform duration-150 flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                className="w-full h-10 px-5 bg-accent hover:bg-accent-hover text-white rounded-md text-sm font-medium transition-transform duration-150 flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer active:scale-[0.98]"
               >
                 {signingIn ? (
                   <>
