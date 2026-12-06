@@ -124,22 +124,24 @@ const MONTH_SHORT = [
   'Des',
 ];
 
-function countByType(items: CapaItem[]): { uc: number; ua: number; nm: number } {
+function countByType(items: CapaItem[]): { uc: number; ua: number; nm: number; kk: number } {
   let uc = 0;
   let ua = 0;
   let nm = 0;
+  let kk = 0;
   for (const item of items) {
     if (item.type === 'Unsafe Condition') uc += 1;
     else if (item.type === 'Unsafe Act') ua += 1;
     else if (item.type === 'Near Miss') nm += 1;
+    else if (item.type === 'Kecelakaan Kerja') kk += 1;
   }
-  return { uc, ua, nm };
+  return { uc, ua, nm, kk };
 }
 
 /**
- * Deret tren HANYA temuan lapangan (Unsafe Condition, Unsafe Act, Near Miss)
- * dari data CAPA nyata. Bulanan: 4 ember minggu dalam bulan aktif.
- * Tahunan: 12 ember bulan dalam tahun aktif.
+ * Deret tren HANYA temuan lapangan (Unsafe Condition, Unsafe Act, Near Miss,
+ * Kecelakaan Kerja) dari data CAPA nyata. Bulanan: 4 ember minggu dalam bulan
+ * aktif. Tahunan: 12 ember bulan dalam tahun aktif.
  */
 export function buildTrendSeries(items: CapaItem[], periodMode: PeriodMode): TrendSeries {
   if (periodMode === 'YEARLY') {
@@ -147,14 +149,16 @@ export function buildTrendSeries(items: CapaItem[], periodMode: PeriodMode): Tre
     const uc = new Array<number>(12).fill(0);
     const ua = new Array<number>(12).fill(0);
     const nm = new Array<number>(12).fill(0);
+    const kk = new Array<number>(12).fill(0);
     for (const item of items) {
       const parsed = parseCapaDate(item.date);
       const monthIdx = parsed.month ?? new Date().getMonth();
       if (item.type === 'Unsafe Condition') uc[monthIdx] += 1;
       else if (item.type === 'Unsafe Act') ua[monthIdx] += 1;
       else if (item.type === 'Near Miss') nm[monthIdx] += 1;
+      else if (item.type === 'Kecelakaan Kerja') kk[monthIdx] += 1;
     }
-    return { labels, uc, ua, nm };
+    return { labels, uc, ua, nm, kk };
   }
 
   const labels = ['Minggu 1 (1–7)', 'Minggu 2 (8–14)', 'Minggu 3 (15–21)', 'Minggu 4 (22–akhir)'];
@@ -171,6 +175,7 @@ export function buildTrendSeries(items: CapaItem[], periodMode: PeriodMode): Tre
     uc: counted.map((c) => c.uc),
     ua: counted.map((c) => c.ua),
     nm: counted.map((c) => c.nm),
+    kk: counted.map((c) => c.kk),
   };
 }
 
