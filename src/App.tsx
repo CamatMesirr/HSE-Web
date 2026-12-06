@@ -19,6 +19,8 @@ import {
   LogIn,
   LogOut,
   Menu,
+  PanelLeft,
+  PanelLeftClose,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -32,6 +34,9 @@ import { AparSection } from './components/AparSection';
 import { AuthLanding, INTERNAL_AUTH_DOMAIN } from './components/AuthLanding';
 import { CapaTable } from './components/CapaTable';
 import { ChartsSection } from './components/ChartsSection';
+import { FilterBar } from './components/FilterBar';
+import { HazardCategoryManager } from './components/HazardCategoryManager';
+import { ManHoursModal } from './components/ManHoursModal';
 import { CloudSettingsModal } from './components/CloudSettingsModal';
 import { EmployeeDetailModal } from './components/EmployeeDetailModal';
 import { EmployeeFormModal } from './components/EmployeeFormModal';
@@ -43,51 +48,61 @@ import { K3DocumentsSection } from './components/K3DocumentsSection';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { ReportModal } from './components/ReportModal';
 import {
-  buildInitialAparItems,
-  buildInitialK3Documents,
   computeAparHealth,
   computeK3DocValidity,
   formatMonthLabel,
-  initialBaseStats,
-  initialCapaItems,
-  initialEmployees,
   LOCAL_STORAGE_KEYS,
-  resolveMonthBucket,
   zoneLabels,
 } from './data/initialData';
 import { auth } from './lib/firebase';
 import {
+  clearWorkspaceInFirestore,
   createAparInFirestore,
   createCapaInFirestore,
   createEmployeeInFirestore,
   createK3DocumentInFirestore,
+  deleteAparInFirestore,
+  deleteCapaInFirestore,
+  deleteEmployeeInFirestore,
   deleteK3DocumentInFirestore,
-  ensureUserWorkspaceAndSeed,
-  resetWorkspaceInFirestore,
+  deleteManHoursRecord,
+  ensureUserWorkspace,
+  saveHazardCategories,
+  saveManHoursRecord,
+  subscribeToHazardCategories,
+  subscribeToManHours,
   subscribeToWorkspaceData,
   updateAparInspectionInFirestore,
   updateCapaInFirestore,
   updateK3DocumentAttachmentInFirestore,
   updateK3DocumentStatusInFirestore,
 } from './lib/hseFirestore';
+import {
+  DEFAULT_HAZARD_CATEGORIES,
+  sanitizeHazardCategories,
+} from './lib/hazardCategories';
+import {
+  buildTrendSeries,
+  computeHazardSlices,
+  computeSioCompliance,
+  filterCapaByZoneAndPeriod,
+  summarizeManHours,
+} from './lib/realStats';
 import type {
   AparChecklist,
   AparRecord,
-  BaseStatsMap,
   CapaFilter,
   CapaItem,
   CloudSyncState,
   EmployeeRecord,
+  HazardCategory,
   K3DocumentRecord,
+  ManHoursRecord,
   PeriodMode,
   SidebarModule,
   ToastItem,
   ZoneKey,
 } from './types/hse';
-
-function cloneData<T>(obj: T): T {
-  return JSON.parse(JSON.stringify(obj)) as T;
-}
 
 function getNextNumericSuffix(ids: string[], minStart: number): number {
   let maxNum = minStart - 1;
@@ -141,14 +156,23 @@ export default function App() {
 
   const isReadOnly = isGuest || !user;
 
-  // Realtime Cloud Firestore domain state
-  const [baseStats, setBaseStats] = useState<BaseStatsMap>(() => cloneData(initialBaseStats));
-  const [capaItems, setCapaItems] = useState<CapaItem[]>(() => cloneData(initialCapaItems));
-  const [aparItems, setAparItems] = useState<AparRecord[]>(() => buildInitialAparItems());
-  const [k3Docs, setK3Docs] = useState<K3DocumentRecord[]>(() => buildInitialK3Documents());
-  const [employeesData, setEmployeesData] = useState<EmployeeRecord[]>(() =>
-    cloneData(initialEmployees)
-  );
+  // Realtime Cloud Firestore domain state — ruang kerja baru dimulai KOSONG.
+  // Tidak ada lagi data dummy: semua angka dihitung dari data nyata di bawah.
+  const [capaItems, setCapaItems] = useState<CapaItem[]>([]);
+  const [aparItems, setAparItems] = useState<AparRecord[]>([]);
+  const [k3Docs, setK3Docs] = useState<K3DocumentRecord[]>([]);
+  const [employeesData, setEmployeesData] = useState<EmployeeRecord[]>([]);
+  const [manHoursRecords, setManHoursRecords] = useState<ManHoursRecord[]>([]);
+  const [hazardCategories, setHazardCategories] = useState<HazardCategory[]>(() => {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES);
+      return sanitizeHazardCategories(stored ? JSON.parse(stored) : null) || [
+        ...DEFAULT_HAZARD_CATEGORIES,
+      ];
+    } catch {
+      return [...DEFAULT_HAZARD_CATEGORIES];
+    }
+  });
 
   // Optional Google Sheets Sync state
   const [googleSheetsApiUrl, setGoogleSheetsApiUrl] = useState<string>(
@@ -161,6 +185,9 @@ export default function App() {
   // Navigation & Filters (Default to clean Beranda tab)
   const [activeSidebarModule, setActiveSidebarModule] = useState<SidebarModule>('HOME');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem(LOCAL_STORAGE_KEYS.SIDEBAR_COLLAPSED) === '1'
+  );
   const [currentZone, setCurrentZone] = useState<ZoneKey>('ALL');
   const [periodMode, setPeriodMode] = useState<PeriodMode>('MONTHLY');
   const [currentPeriod, setCurrentPeriod] = useState('2026-11');
@@ -176,11 +203,25 @@ export default function App() {
   const [employeeFormOpen, setEmployeeFormOpen] = useState(false);
   const [detailEmployeeNrp, setDetailEmployeeNrp] = useState<string | null>(null);
   const [cloudSettingsOpen, setCloudSettingsOpen] = useState(false);
+  const [hazardManagerOpen, setHazardManagerOpen] = useState(false);
+  const [manHoursOpen, setManHoursOpen] = useState(false);
 
   // Toasts
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastCounterRef = useRef(0);
   const hasGreetedUidRef = useRef<string | null>(null);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEYS.SIDEBAR_COLLAPSED, next ? '1' : '0');
+      } catch {
+        // localStorage tidak tersedia — pilihan hanya berlaku sesi ini.
+      }
+      return next;
+    });
+  }, []);
 
   const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'info') => {
     const id = ++toastCounterRef.current;
@@ -212,11 +253,12 @@ export default function App() {
 
     let cancelled = false;
     let unsubscribeData: (() => void) | null = null;
+    let unsubscribeSettings: (() => void) | null = null;
     setWorkspaceReady(false);
 
     const bootstrapWorkspace = async () => {
       try {
-        await ensureUserWorkspaceAndSeed(user);
+        await ensureUserWorkspace(user);
         if (cancelled) return;
 
         unsubscribeData = subscribeToWorkspaceData(user.uid, {
@@ -232,13 +274,67 @@ export default function App() {
           onK3DocsChange: (docs) => {
             if (!cancelled) setK3Docs(docs);
           },
-          onStatsChange: (stats) => {
-            if (!cancelled) setBaseStats(stats);
-          },
           onError: (err) => {
             if (!cancelled) setFatalError(err);
           },
         });
+
+        // Kategori bahaya custom (Firestore; fallback localStorage bila aturan
+        // Firestore baru belum di-deploy atau pengguna belum login cloud).
+        const unsubscribeHazards = subscribeToHazardCategories(user.uid, {
+          onChange: (categories) => {
+            if (cancelled) return;
+            if (categories) {
+              setHazardCategories(categories);
+              try {
+                localStorage.setItem(
+                  LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES,
+                  JSON.stringify(categories)
+                );
+              } catch {
+                // Abaikan kegagalan tulis localStorage.
+              }
+            }
+          },
+          onError: () => {
+            if (cancelled) return;
+            try {
+              const stored = localStorage.getItem(LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES);
+              const parsed = sanitizeHazardCategories(stored ? JSON.parse(stored) : null);
+              if (parsed) setHazardCategories(parsed);
+            } catch {
+              // Tetap pakai daftar default.
+            }
+          },
+        });
+
+        // Catatan man-hours bulanan (Firestore; fallback localStorage).
+        const unsubscribeManHours = subscribeToManHours(user.uid, {
+          onChange: (records) => {
+            if (cancelled) return;
+            setManHoursRecords(records);
+            try {
+              localStorage.setItem(LOCAL_STORAGE_KEYS.MAN_HOURS, JSON.stringify(records));
+            } catch {
+              // Abaikan kegagalan tulis localStorage.
+            }
+          },
+          onError: () => {
+            if (cancelled) return;
+            try {
+              const stored = localStorage.getItem(LOCAL_STORAGE_KEYS.MAN_HOURS);
+              const parsed = stored ? (JSON.parse(stored) as ManHoursRecord[]) : null;
+              if (Array.isArray(parsed)) setManHoursRecords(parsed);
+            } catch {
+              // Tetap kosong — pengguna bisa mengisi lewat modal.
+            }
+          },
+        });
+
+        unsubscribeSettings = () => {
+          unsubscribeHazards();
+          unsubscribeManHours();
+        };
 
         setWorkspaceReady(true);
         if (hasGreetedUidRef.current !== user.uid) {
@@ -260,6 +356,7 @@ export default function App() {
     return () => {
       cancelled = true;
       if (unsubscribeData) unsubscribeData();
+      if (unsubscribeSettings) unsubscribeSettings();
     };
   }, [user, showToast]);
 
@@ -322,6 +419,8 @@ export default function App() {
       if (employeeFormOpen) setEmployeeFormOpen(false);
       if (detailEmployeeNrp) setDetailEmployeeNrp(null);
       if (cloudSettingsOpen) setCloudSettingsOpen(false);
+      if (hazardManagerOpen) setHazardManagerOpen(false);
+      if (manHoursOpen) setManHoursOpen(false);
       if (mobileSidebarOpen) setMobileSidebarOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -335,62 +434,86 @@ export default function App() {
     employeeFormOpen,
     detailEmployeeNrp,
     cloudSettingsOpen,
+    hazardManagerOpen,
+    manHoursOpen,
     mobileSidebarOpen,
   ]);
 
-  // Computed dashboard metrics & chart stats
-  const computedStats = useMemo(() => {
-    const bucket = resolveMonthBucket(currentPeriod, periodMode);
-    const rawStats = baseStats[currentZone]?.[bucket] || initialBaseStats[currentZone][bucket];
-    const yearFactor =
-      periodMode === 'YEARLY'
-        ? currentYear === '2026'
-          ? 2.4
-          : currentYear === '2025'
-            ? 2.1
-            : 1.8
-        : 1;
+  // Semua angka beranda/grafik dihitung dari data nyata yang sudah difilter
+  // zona + periode aktif. Tidak ada pengali, angka simulasi, atau stats lama.
+  const filteredCapa = useMemo(
+    () => filterCapaByZoneAndPeriod(capaItems, currentZone, periodMode, currentPeriod, currentYear),
+    [capaItems, currentZone, periodMode, currentPeriod, currentYear]
+  );
 
-    return {
-      ...rawStats,
-      manhours: Math.round(rawStats.manhours * yearFactor),
-      months:
-        periodMode === 'YEARLY'
-          ? ['Q1 (Jan–Mar)', 'Q2 (Apr–Jun)', 'Q3 (Jul–Sep)', 'Q4 (Okt–Des)']
-          : rawStats.months,
-      tbm: rawStats.tbm.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 2.2 : 1))),
-      uc: rawStats.uc.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 1.8 : 1))),
-      ua: rawStats.ua.map((v) => Math.round(v * (periodMode === 'YEARLY' ? 1.6 : 1))),
-    };
-  }, [baseStats, currentZone, currentPeriod, periodMode, currentYear]);
+  const realStats = useMemo(
+    () => ({
+      trend: buildTrendSeries(filteredCapa, periodMode),
+      manhours: summarizeManHours(
+        manHoursRecords,
+        currentZone,
+        periodMode,
+        currentPeriod,
+        currentYear
+      ),
+      compliance: computeSioCompliance(employeesData, currentZone),
+      hazardSlices: computeHazardSlices(filteredCapa, hazardCategories),
+      totalFindings: filteredCapa.length,
+    }),
+    [
+      filteredCapa,
+      manHoursRecords,
+      employeesData,
+      hazardCategories,
+      currentZone,
+      periodMode,
+      currentPeriod,
+      currentYear,
+    ]
+  );
+
+  const hazardUsageCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const category of hazardCategories) counts[category.id] = 0;
+    for (const item of filteredCapa) {
+      const matched = hazardCategories.find(
+        (c) => c.label.trim().toLowerCase() === (item.hazard || '').trim().toLowerCase()
+      );
+      if (matched) counts[matched.id] = (counts[matched.id] || 0) + 1;
+    }
+    return counts;
+  }, [filteredCapa, hazardCategories]);
 
   const zoneCapaStats = useMemo(() => {
-    const zoneItems = capaItems.filter(
-      (item) => currentZone === 'ALL' || item.zone === currentZone
-    );
-    const closedCount = zoneItems.filter((item) => item.status === 'CLOSED').length;
-    const totalCount = zoneItems.length;
-    const rate = totalCount > 0 ? (closedCount / totalCount) * 100 : 100;
+    const closedCount = filteredCapa.filter((item) => item.status === 'CLOSED').length;
+    const totalCount = filteredCapa.length;
+    const rate = totalCount > 0 ? (closedCount / totalCount) * 100 : null;
     return { closedCount, totalCount, rate };
-  }, [capaItems, currentZone]);
+  }, [filteredCapa]);
 
   const openCapaCount = useMemo(
-    () => capaItems.filter((item) => item.status === 'OPEN').length,
-    [capaItems]
+    () => filteredCapa.filter((item) => item.status === 'OPEN').length,
+    [filteredCapa]
   );
 
   const aparAttentionCount = useMemo(
-    () => aparItems.filter((item) => computeAparHealth(item).status !== 'READY').length,
-    [aparItems]
+    () =>
+      aparItems.filter(
+        (item) =>
+          (currentZone === 'ALL' || item.zone === currentZone) &&
+          computeAparHealth(item).status !== 'READY'
+      ).length,
+    [aparItems, currentZone]
   );
 
   const k3DocsAttentionCount = useMemo(
     () =>
       k3Docs.filter((doc) => {
+        if (currentZone !== 'ALL' && doc.zone !== 'ALL' && doc.zone !== currentZone) return false;
         const v = computeK3DocValidity(doc);
         return v.effectiveStatus === 'REVIEW' || v.effectiveStatus === 'EXPIRED';
       }).length,
-    [k3Docs]
+    [k3Docs, currentZone]
   );
 
   const nextCapaNumber = useMemo(
@@ -420,11 +543,14 @@ export default function App() {
 
   // Handlers
   const handleEnterGuestMode = () => {
-    setBaseStats(cloneData(initialBaseStats));
-    setCapaItems(cloneData(initialCapaItems));
-    setAparItems(buildInitialAparItems());
-    setK3Docs(buildInitialK3Documents());
-    setEmployeesData(cloneData(initialEmployees));
+    // Mode Tamu menampilkan ruang kerja KOSONG (hanya lihat) — tidak ada lagi
+    // data contoh/simulasi yang bisa disangka data proyek nyata.
+    setCapaItems([]);
+    setAparItems([]);
+    setK3Docs([]);
+    setEmployeesData([]);
+    setManHoursRecords([]);
+    setHazardCategories([...DEFAULT_HAZARD_CATEGORIES]);
     setCurrentZone('ALL');
     setPeriodMode('MONTHLY');
     setCurrentPeriod('2026-11');
@@ -437,9 +563,14 @@ export default function App() {
     setDetailK3DocNumber(null);
     setEmployeeFormOpen(false);
     setCloudSettingsOpen(false);
+    setHazardManagerOpen(false);
+    setManHoursOpen(false);
     setIsGuest(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast('Masuk sebagai Tamu (Mode Lihat Saja). Perubahan data dinonaktifkan.', 'info');
+    showToast(
+      'Masuk sebagai Tamu (Mode Lihat Saja). Masuk dengan akun HSE untuk melihat data nyata.',
+      'info'
+    );
   };
 
   const handleExitGuestMode = () => {
@@ -462,24 +593,38 @@ export default function App() {
     }
   };
 
-  const handleResetSimulation = async () => {
+  const handleClearWorkspace = async () => {
     if (isReadOnly || !user || isResetting) return;
+    if (
+      !window.confirm(
+        'Kosongkan SEMUA data di ruang kerja ini (temuan CAPA, APAR, dokumen K3, karyawan, man-hours, dan kategori bahaya)? Tindakan ini tidak bisa dibatalkan.'
+      )
+    ) {
+      return;
+    }
     setIsResetting(true);
     try {
-      await resetWorkspaceInFirestore(
+      await clearWorkspaceInFirestore(
         user.uid,
         capaItems.map((c) => c.id),
         employeesData.map((e) => e.nrp),
         aparItems.map((a) => a.code),
-        k3Docs.map((d) => d.docNumber)
+        k3Docs.map((d) => d.docNumber),
+        manHoursRecords.map((r) => r.id)
       );
+      setHazardCategories([...DEFAULT_HAZARD_CATEGORIES]);
+      try {
+        localStorage.removeItem(LOCAL_STORAGE_KEYS.MAN_HOURS);
+      } catch {
+        // Abaikan kegagalan hapus localStorage.
+      }
       setCurrentZone('ALL');
       setPeriodMode('MONTHLY');
       setCurrentPeriod('2026-11');
       setCurrentYear('2026');
       setCurrentCapaFilter('ALL');
       showToast(
-        'Data simulasi proyek tol, APAR, dokumen K3 & karyawan dikembalikan ke kondisi awal.',
+        'Semua data di ruang kerja telah dihapus. Isi kembali dengan data nyata lewat tombol tambah.',
         'info'
       );
     } catch (err) {
@@ -515,21 +660,10 @@ export default function App() {
 
   const handleAddCapa = async (newEntry: CapaItem, hasPhoto: boolean) => {
     if (isReadOnly || !user) return;
-    const updatedStats = cloneData(baseStats);
-    const targetZones: ZoneKey[] = ['ALL', newEntry.zone];
-    const periods: Array<'FULL' | 'M1_2' | 'M3_4'> = ['FULL', 'M1_2', 'M3_4'];
-
-    targetZones.forEach((z) => {
-      periods.forEach((p) => {
-        const lastIdx = updatedStats[z][p].uc.length - 1;
-        if (newEntry.type === 'Unsafe Condition') updatedStats[z][p].uc[lastIdx] += 1;
-        if (newEntry.type === 'Unsafe Act') updatedStats[z][p].ua[lastIdx] += 1;
-        if (newEntry.type === 'Near Miss') updatedStats[z][p].nm[lastIdx] += 1;
-      });
-    });
-
+    // Grafik & donat dihitung ulang otomatis dari data CAPA nyata — tidak ada
+    // lagi penyesuaian angka stats simulasi di sini.
     try {
-      await createCapaInFirestore(user.uid, newEntry, updatedStats);
+      await createCapaInFirestore(user.uid, newEntry);
       setReportModalOpen(false);
       pushToGoogleSheets('ADD_CAPA', newEntry);
       showToast(
@@ -657,6 +791,108 @@ export default function App() {
       showToast(`Dokumen K3 ${docNumber} telah dihapus.`, 'info');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleDeleteCapa = async (id: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await deleteCapaInFirestore(user.uid, id);
+      showToast(`Temuan ${id} telah dihapus.`, 'info');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleDeleteApar = async (code: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await deleteAparInFirestore(user.uid, code);
+      showToast(`Unit APAR ${code} telah dihapus.`, 'info');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleDeleteEmployee = async (nrp: string) => {
+    if (isReadOnly || !user) return;
+    try {
+      await deleteEmployeeInFirestore(user.uid, nrp);
+      showToast(`Data karyawan ${nrp} telah dihapus.`, 'info');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleSaveHazardCategories = async (categories: HazardCategory[]) => {
+    setHazardCategories(categories);
+    setHazardManagerOpen(false);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEYS.HAZARD_CATEGORIES, JSON.stringify(categories));
+    } catch {
+      // Abaikan kegagalan tulis localStorage.
+    }
+    if (!user) return;
+    try {
+      await saveHazardCategories(user.uid, categories);
+      showToast('Kategori bahaya berhasil disimpan ke Cloud.', 'success');
+    } catch {
+      showToast(
+        'Kategori tersimpan di perangkat ini. Aktifkan aturan Firestore settings terbaru agar tersimpan ke Cloud.',
+        'info'
+      );
+    }
+  };
+
+  const handleSaveManHours = async (record: ManHoursRecord) => {
+    setManHoursOpen(false);
+    if (!user) {
+      setManHoursRecords((prev) => {
+        const next = prev.filter((r) => r.id !== record.id);
+        next.push(record);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEYS.MAN_HOURS, JSON.stringify(next));
+        } catch {
+          // Abaikan kegagalan tulis localStorage.
+        }
+        return next;
+      });
+      showToast('Man-hours berhasil disimpan di perangkat ini.', 'success');
+      return;
+    }
+    try {
+      await saveManHoursRecord(user.uid, record);
+      showToast('Man-hours berhasil disimpan ke Cloud.', 'success');
+    } catch {
+      setManHoursRecords((prev) => {
+        const next = prev.filter((r) => r.id !== record.id);
+        next.push(record);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEYS.MAN_HOURS, JSON.stringify(next));
+        } catch {
+          // Abaikan kegagalan tulis localStorage.
+        }
+        return next;
+      });
+      showToast(
+        'Man-hours tersimpan di perangkat ini. Aktifkan aturan Firestore manhours terbaru agar tersimpan ke Cloud.',
+        'info'
+      );
+    }
+  };
+
+  const handleDeleteManHours = async (recordId: string) => {
+    setManHoursOpen(false);
+    if (!user) {
+      setManHoursRecords((prev) => prev.filter((r) => r.id !== recordId));
+      return;
+    }
+    try {
+      await deleteManHoursRecord(user.uid, recordId);
+      showToast('Catatan man-hours telah dihapus.', 'info');
+    } catch {
+      setManHoursRecords((prev) => prev.filter((r) => r.id !== recordId));
+      showToast('Catatan man-hours dihapus di perangkat ini.', 'info');
     }
   };
 
@@ -803,9 +1039,10 @@ export default function App() {
 
           {/* Google Workspace-Style Navigation Drawer */}
           <aside
-            className={`fixed inset-y-0 left-0 z-40 w-[272px] bg-[#F6F1E7] lg:bg-paper-3 border-r border-[#DDD5C2] flex flex-col transform transition-transform duration-200 ease-out lg:translate-x-0 ${
+            aria-label="Navigasi HSE Workspace"
+            className={`fixed inset-y-0 left-0 z-40 w-[272px] bg-[#F6F1E7] lg:bg-paper-3 border-r border-[#DDD5C2] flex flex-col transform transition-transform duration-200 ease-out ${
               mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-            }`}
+            } ${sidebarCollapsed ? 'lg:-translate-x-full' : 'lg:translate-x-0'}`}
           >
             {/* Brand Header */}
             <div className="px-5 py-4 flex items-center justify-between shrink-0">
@@ -822,14 +1059,26 @@ export default function App() {
                   </span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(false)}
-                className="lg:hidden text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] p-1.5 rounded-md cursor-pointer"
-                aria-label="Tutup Menu"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleSidebarCollapsed}
+                  className="hidden lg:block text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] p-1.5 rounded-md cursor-pointer"
+                  aria-label="Sembunyikan sidebar"
+                  aria-expanded={!sidebarCollapsed}
+                  title="Sembunyikan sidebar"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className="lg:hidden text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] p-1.5 rounded-md cursor-pointer"
+                  aria-label="Tutup Menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Google Workspace Extended FAB (Hidden in Read-Only Guest Mode) */}
@@ -933,92 +1182,18 @@ export default function App() {
                 })}
               </nav>
 
-              {/* Zone & Period Filter Card */}
-              <div className="pt-4 border-t border-[#DDD5C2] px-1 space-y-3">
-                <p className="px-2 text-[11px] font-medium text-[#6E665C]">
-                  Filter Lokasi &amp; Periode
-                </p>
-
-                <div>
-                  <label
-                    htmlFor="filter-zone"
-                    className="block px-2 text-[11px] text-[#6E665C] mb-1"
-                  >
-                    Zona / STA Proyek
-                  </label>
-                  <select
-                    id="filter-zone"
-                    value={currentZone}
-                    onChange={(e) => setCurrentZone(e.target.value as ZoneKey)}
-                    aria-label="Pilih Zona Proyek Konstruksi Tol"
-                    className="w-full bg-[#F6F1E7] border border-[#DDD5C2] hover:border-[#C9BFA9] rounded-[10px] px-3 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E] transition cursor-pointer"
-                  >
-                    <option value="ALL">Semua Zona Proyek Tol</option>
-                    <option value="EARTHWORK">STA 12+400 – Earthwork</option>
-                    <option value="BRIDGE">STA 15+800 – Jembatan &amp; Girder</option>
-                    <option value="PLANT">Batching Plant &amp; Workshop</option>
-                  </select>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between px-2 mb-1.5">
-                    <label
-                      htmlFor={periodMode === 'MONTHLY' ? 'filter-period' : 'filter-year'}
-                      className="text-[11px] text-[#6E665C]"
-                    >
-                      {periodMode === 'MONTHLY' ? 'Bulan' : 'Tahun'}
-                    </label>
-                    <div className="inline-flex bg-[#EDE6D6] p-0.5 rounded-md text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setPeriodMode('MONTHLY')}
-                        className={`px-2.5 py-0.5 rounded-md font-medium transition cursor-pointer ${
-                          periodMode === 'MONTHLY'
-                            ? 'bg-paper-2 text-[#7A4A12] shadow-xs'
-                            : 'text-[#6E665C] hover:text-[#28221B]'
-                        }`}
-                      >
-                        Bulanan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPeriodMode('YEARLY')}
-                        className={`px-2.5 py-0.5 rounded-md font-medium transition cursor-pointer ${
-                          periodMode === 'YEARLY'
-                            ? 'bg-paper-2 text-[#7A4A12] shadow-xs'
-                            : 'text-[#6E665C] hover:text-[#28221B]'
-                        }`}
-                      >
-                        Tahunan
-                      </button>
-                    </div>
-                  </div>
-
-                  {periodMode === 'MONTHLY' ? (
-                    <input
-                      type="month"
-                      id="filter-period"
-                      value={currentPeriod}
-                      onChange={handleMonthInputChange}
-                      placeholder="YYYY-MM"
-                      aria-label="Pilih Bulan Kalender"
-                      className="w-full bg-[#F6F1E7] border border-[#DDD5C2] hover:border-[#C9BFA9] rounded-[10px] px-3 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E] transition cursor-pointer"
-                    />
-                  ) : (
-                    <select
-                      id="filter-year"
-                      value={currentYear}
-                      onChange={(e) => setCurrentYear(e.target.value)}
-                      aria-label="Pilih Tahun Kalender"
-                      className="w-full bg-[#F6F1E7] border border-[#DDD5C2] hover:border-[#C9BFA9] rounded-[10px] px-3 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E] transition cursor-pointer"
-                    >
-                      <option value="2026">Tahun 2026 (Full Year)</option>
-                      <option value="2025">Tahun 2025 (Full Year)</option>
-                      <option value="2024">Tahun 2024 (Full Year)</option>
-                    </select>
-                  )}
-                </div>
-              </div>
+              <FilterBar
+                idPrefix="side-"
+                layout="vertical"
+                currentZone={currentZone}
+                onZoneChange={setCurrentZone}
+                periodMode={periodMode}
+                onPeriodModeChange={setPeriodMode}
+                currentPeriod={currentPeriod}
+                onMonthChange={handleMonthInputChange}
+                currentYear={currentYear}
+                onYearChange={setCurrentYear}
+              />
 
               {/* Secondary Quick Actions (Hidden in Read-Only Guest Mode) */}
               {!isReadOnly && (
@@ -1145,7 +1320,11 @@ export default function App() {
           </aside>
 
           {/* Main Content Shell */}
-          <div className="flex-1 lg:pl-[272px] min-w-0 flex flex-col">
+          <div
+            className={`flex-1 min-w-0 flex flex-col transition-[padding] duration-200 ease-out ${
+              sidebarCollapsed ? 'lg:pl-0' : 'lg:pl-[272px]'
+            }`}
+          >
             {/* Minimal Sticky Google Top App Bar */}
             <header className="sticky top-0 z-30 bg-[#F6F1E7]/92 backdrop-blur-md border-b border-[#DDD5C2]">
               <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -1158,6 +1337,18 @@ export default function App() {
                   >
                     <Menu className="w-5 h-5" />
                   </button>
+                  {sidebarCollapsed && (
+                    <button
+                      type="button"
+                      onClick={toggleSidebarCollapsed}
+                      className="hidden lg:block p-2 rounded-md text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] cursor-pointer shrink-0"
+                      aria-label="Tampilkan sidebar"
+                      aria-expanded={!sidebarCollapsed}
+                      title="Tampilkan sidebar"
+                    >
+                      <PanelLeft className="w-5 h-5" />
+                    </button>
+                  )}
 
                   <div className="min-w-0">
                     <h1 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#28221B] truncate">
@@ -1236,40 +1427,65 @@ export default function App() {
                 {isReadOnly ? (
                   <span className="inline-flex items-center gap-1.5 text-xs text-[#6E665C]">
                     <Eye className="w-3.5 h-3.5" />
-                    <span>Pratinjau simulasi (akses lihat saja)</span>
+                    <span>Mode Tamu — hanya lihat</span>
                   </span>
                 ) : (
                   <button
                     type="button"
-                    onClick={handleResetSimulation}
+                    onClick={handleClearWorkspace}
                     disabled={isResetting}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E665C] hover:text-[#7A4A12] transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E665C] hover:text-[#9E2B1E] transition cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     <RotateCcw className={`w-3.5 h-3.5 ${isResetting ? 'animate-spin' : ''}`} />
-                    <span>{isResetting ? 'Mengatur ulang...' : 'Atur ulang data simulasi'}</span>
+                    <span>{isResetting ? 'Menghapus...' : 'Kosongkan semua data'}</span>
                   </button>
                 )}
               </div>
 
               {/* 0. Beranda (Clean Default Home View) */}
               {showHome && (
-                <HomeDashboard
-                  userName={accountDisplayName}
-                  currentZone={currentZone}
-                  periodLabel={periodDisplayLabel}
-                  stats={computedStats}
-                  capaItems={capaItems}
-                  aparItems={aparItems}
-                  k3Docs={k3Docs}
-                  employees={employeesData}
-                  isReadOnly={isReadOnly}
-                  onNavigate={handleSelectModule}
-                  onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
-                  onOpenAparModal={() => !isReadOnly && setAparFormOpen(true)}
-                  onOpenK3DocModal={() => !isReadOnly && setK3DocFormOpen(true)}
-                  onOpenEmployeeModal={() => !isReadOnly && setEmployeeFormOpen(true)}
-                  onOpenCapaLightbox={(id) => setLightboxItemId(id)}
-                />
+                <>
+                  <FilterBar
+                    idPrefix="home-"
+                    layout="horizontal"
+                    currentZone={currentZone}
+                    onZoneChange={setCurrentZone}
+                    periodMode={periodMode}
+                    onPeriodModeChange={setPeriodMode}
+                    currentPeriod={currentPeriod}
+                    onMonthChange={handleMonthInputChange}
+                    currentYear={currentYear}
+                    onYearChange={setCurrentYear}
+                  />
+                  <HomeDashboard
+                    userName={accountDisplayName}
+                    currentZone={currentZone}
+                    periodLabel={periodDisplayLabel}
+                    realStats={realStats}
+                    capaItems={filteredCapa}
+                    aparItems={aparItems}
+                    k3Docs={k3Docs}
+                    employees={employeesData}
+                    isReadOnly={isReadOnly}
+                    charts={
+                      <ChartsSection
+                        trend={realStats.trend}
+                        hazardSlices={realStats.hazardSlices}
+                        periodLabel={periodDisplayLabel}
+                        visible={showHome}
+                        isReadOnly={isReadOnly}
+                        onManageHazards={() => setHazardManagerOpen(true)}
+                      />
+                    }
+                    onNavigate={handleSelectModule}
+                    onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
+                    onOpenAparModal={() => !isReadOnly && setAparFormOpen(true)}
+                    onOpenK3DocModal={() => !isReadOnly && setK3DocFormOpen(true)}
+                    onOpenEmployeeModal={() => !isReadOnly && setEmployeeFormOpen(true)}
+                    onOpenManHours={() => !isReadOnly && setManHoursOpen(true)}
+                    onOpenCapaLightbox={(id) => setLightboxItemId(id)}
+                  />
+                </>
               )}
 
               {/* 1. Four Google Material 3 KPI Cards (KPI & Grafik Tab) */}
@@ -1289,16 +1505,43 @@ export default function App() {
                       </div>
                     </div>
                     <div className="my-3.5">
-                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
-                        {computedStats.manhours.toLocaleString('id-ID')}
-                      </div>
-                      <p className="text-xs text-[#6E665C] mt-1">
-                        Jam kerja selamat staf &amp; pekerja lapangan
-                      </p>
+                      {realStats.manhours.manhours === null ? (
+                        <>
+                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                            Belum diisi
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1">
+                            Isi man-hours bulanan per zona agar angka ini terhitung dari data
+                            nyata.
+                          </p>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={() => setManHoursOpen(true)}
+                              className="mt-2 text-xs font-medium text-[#7A4A12] hover:underline cursor-pointer"
+                            >
+                              Isi Man-Hours
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                            {realStats.manhours.manhours.toLocaleString('id-ID')}
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1">
+                            Jam kerja selamat staf &amp; pekerja lapangan
+                          </p>
+                        </>
+                      )}
                     </div>
                     <div className="pt-3 border-t border-[#EDE6D6] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#2F7A4A]">0 LTI — Zero Fatality</span>
-                      <span className="text-[#6E665C]">Target</span>
+                      <span className="font-medium text-[#2F7A4A]">
+                        {realStats.manhours.hasData
+                          ? `${realStats.manhours.lti} LTI tercatat`
+                          : 'Belum ada data kecelakaan'}
+                      </span>
+                      <span className="text-[#6E665C]">Target: Zero LTI</span>
                     </div>
                   </div>
 
@@ -1311,21 +1554,42 @@ export default function App() {
                       </div>
                     </div>
                     <div className="my-3.5">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
-                          {computedStats.trir.toFixed(2)}
-                        </span>
-                        <span className="text-[#DDD5C2]">/</span>
-                        <span className="font-display text-xl font-medium text-[#6E665C] tabular-nums">
-                          {computedStats.ltifr.toFixed(2)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#6E665C] mt-1">
-                        0 Kecelakaan Kerja Berat (Recordable)
-                      </p>
+                      {realStats.manhours.trir === null ? (
+                        <>
+                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                            — / —
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1">
+                            TRIR &amp; LTIFR terhitung setelah man-hours diisi.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                              {realStats.manhours.trir.toFixed(2)}
+                            </span>
+                            <span className="text-[#DDD5C2]">/</span>
+                            <span className="font-display text-xl font-medium text-[#6E665C] tabular-nums">
+                              {realStats.manhours.ltifr === null
+                                ? '—'
+                                : realStats.manhours.ltifr.toFixed(2)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                            {realStats.manhours.recordable} kecelakaan recordable tercatat
+                          </p>
+                        </>
+                      )}
                     </div>
                     <div className="pt-3 border-t border-[#EDE6D6] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#2F7A4A]">Zero Accident</span>
+                      <span className="font-medium text-[#2F7A4A]">
+                        {!realStats.manhours.hasData
+                          ? 'Belum ada data'
+                          : realStats.manhours.recordable === 0 && realStats.manhours.lti === 0
+                            ? 'Zero Accident'
+                            : 'Perlu tindak lanjut'}
+                      </span>
                       <span className="text-[#6E665C]">SMK3 PP 50</span>
                     </div>
                   </div>
@@ -1341,19 +1605,32 @@ export default function App() {
                       </div>
                     </div>
                     <div className="my-3.5">
-                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
-                        {zoneCapaStats.rate.toFixed(1).replace('.', ',')}%
-                      </div>
-                      <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
-                        {zoneCapaStats.closedCount} dari {zoneCapaStats.totalCount} temuan lapangan
-                        ditutup
-                      </p>
+                      {zoneCapaStats.rate === null ? (
+                        <>
+                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                            —
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                            Belum ada temuan pada periode ini
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                            {zoneCapaStats.rate.toFixed(1).replace('.', ',')}%
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                            {zoneCapaStats.closedCount} dari {zoneCapaStats.totalCount} temuan
+                            lapangan ditutup
+                          </p>
+                        </>
+                      )}
                     </div>
                     <div className="pt-3 border-t border-[#EDE6D6]">
                       <div className="w-full bg-[#EDE6D6] rounded-md h-1.5 overflow-hidden">
                         <div
                           className="bg-[#DF7A2E] h-1.5 rounded-md transition-transform duration-200"
-                          style={{ width: `${zoneCapaStats.rate}%` }}
+                          style={{ width: `${zoneCapaStats.rate ?? 0}%` }}
                         />
                       </div>
                     </div>
@@ -1370,15 +1647,33 @@ export default function App() {
                       </div>
                     </div>
                     <div className="my-3.5">
-                      <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
-                        {computedStats.compliance.toFixed(1).replace('.', ',')}%
-                      </div>
-                      <p className="text-xs text-[#6E665C] mt-1">
-                        Excavator, Vibro Roller, Crane &amp; Mixer Truck
-                      </p>
+                      {realStats.compliance.rate === null ? (
+                        <>
+                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#8A8172] tabular-nums">
+                            —
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1">
+                            Belum ada personel bersertifikat tercatat di zona ini
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#28221B] tabular-nums">
+                            {realStats.compliance.rate.toFixed(1).replace('.', ',')}%
+                          </div>
+                          <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+                            {realStats.compliance.compliant} dari{' '}
+                            {realStats.compliance.withCerts} personel bersertifikat aktif
+                          </p>
+                        </>
+                      )}
                     </div>
                     <div className="pt-3 border-t border-[#EDE6D6] flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#2F7A4A]">100% Berlisensi</span>
+                      <span className="font-medium text-[#2F7A4A]">
+                        {realStats.compliance.rate === null
+                          ? 'Belum ada data sertifikasi'
+                          : 'Sertifikasi K3 & SIO aktif'}
+                      </span>
                       <span className="text-[#6E665C]">P2H Rutin</span>
                     </div>
                   </div>
@@ -1386,12 +1681,19 @@ export default function App() {
               )}
 
               {/* 2. Interactive Chart.js Graphs */}
-              <ChartsSection stats={computedStats} visible={showOverview} />
+              <ChartsSection
+                trend={realStats.trend}
+                hazardSlices={realStats.hazardSlices}
+                periodLabel={periodDisplayLabel}
+                visible={showOverview}
+                isReadOnly={isReadOnly}
+                onManageHazards={() => setHazardManagerOpen(true)}
+              />
 
               {/* 3. CAPA Inspection Log */}
               {showCapa && (
                 <CapaTable
-                  items={capaItems}
+                  items={filteredCapa}
                   currentZone={currentZone}
                   currentFilter={currentCapaFilter}
                   isReadOnly={isReadOnly}
@@ -1399,6 +1701,7 @@ export default function App() {
                   onToggleStatus={handleToggleCapaStatus}
                   onOpenLightbox={(id) => setLightboxItemId(id)}
                   onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
+                  onDelete={handleDeleteCapa}
                 />
               )}
 
@@ -1411,6 +1714,7 @@ export default function App() {
                   isReadOnly={isReadOnly}
                   onOpenAddModal={() => !isReadOnly && setAparFormOpen(true)}
                   onSaveInspection={handleSaveAparInspection}
+                  onDelete={handleDeleteApar}
                 />
               )}
 
@@ -1435,6 +1739,7 @@ export default function App() {
                   isReadOnly={isReadOnly}
                   onOpenAddModal={() => !isReadOnly && setEmployeeFormOpen(true)}
                   onOpenDetailModal={(nrp) => setDetailEmployeeNrp(nrp)}
+                  onDelete={handleDeleteEmployee}
                 />
               )}
             </main>
@@ -1458,6 +1763,7 @@ export default function App() {
           isOpen={reportModalOpen}
           currentZone={currentZone}
           nextIdNumber={nextCapaNumber}
+          hazardCategories={hazardCategories}
           onClose={() => setReportModalOpen(false)}
           onSubmit={handleAddCapa}
           onNotify={showToast}
@@ -1530,6 +1836,30 @@ export default function App() {
           onClose={() => setCloudSettingsOpen(false)}
           onSaveUrl={handleSaveCloudUrl}
           onDisconnect={handleDisconnectCloud}
+          onNotify={showToast}
+        />
+      )}
+
+      {!isReadOnly && (
+        <HazardCategoryManager
+          isOpen={hazardManagerOpen}
+          categories={hazardCategories}
+          usageCounts={hazardUsageCounts}
+          onSave={handleSaveHazardCategories}
+          onClose={() => setHazardManagerOpen(false)}
+          onNotify={showToast}
+        />
+      )}
+
+      {!isReadOnly && (
+        <ManHoursModal
+          isOpen={manHoursOpen}
+          currentZone={currentZone}
+          currentPeriod={currentPeriod}
+          existingRecords={manHoursRecords}
+          onClose={() => setManHoursOpen(false)}
+          onSubmit={handleSaveManHours}
+          onDelete={handleDeleteManHours}
           onNotify={showToast}
         />
       )}
