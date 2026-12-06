@@ -118,10 +118,12 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onEnterGuestMode, onNo
 
           <div className="ruled grid grid-cols-1 sm:grid-cols-3 gap-x-4 pt-2">
             <div className="py-4">
-              <div className="font-mono text-base font-medium text-[#28221B] tabular-nums">
-                148.500+
+              <div className="font-display text-base font-semibold text-[#28221B]">
+                Data Nyata Proyek
               </div>
-              <div className="text-xs text-[#6E665C] mt-1">Jam kerja selamat &amp; Zero LTI</div>
+              <div className="text-xs text-[#6E665C] mt-1">
+                Man-Hours &amp; TRIR dihitung dari data yang Anda isi
+              </div>
             </div>
             <div className="py-4">
               <div className="font-display text-base font-semibold text-[#28221B]">
