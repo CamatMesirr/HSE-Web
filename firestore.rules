@@ -84,7 +84,7 @@ service cloud.firestore {
         data.date is string && data.date.size() <= 32 &&
         data.zone is string && data.zone.size() <= 20 && data.zone in ['EARTHWORK', 'BRIDGE', 'PLANT'] &&
         data.zoneLabel is string && data.zoneLabel.size() <= 140 &&
-        data.type is string && data.type.size() <= 32 && data.type in ['Unsafe Condition', 'Unsafe Act', 'Near Miss'] &&
+        data.type is string && data.type.size() <= 32 && data.type in ['Unsafe Condition', 'Unsafe Act', 'Near Miss', 'Kecelakaan Kerja'] &&
         data.hazard is string && data.hazard.size() >= 1 && data.hazard.size() <= 120 &&
         data.desc is string && data.desc.size() >= 1 && data.desc.size() <= 600 &&
         data.action is string && data.action.size() >= 1 && data.action.size() <= 600 &&
@@ -284,7 +284,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'ownerId', 'code', 'zone', 'location', 'type', 'capacity',
           'expiryDate', 'nextMaintenanceDate', 'lastCheckedDate',
-          'inspector', 'checklist', 'notes', 'createdAt', 'updatedAt'
+          'inspector', 'checklist', 'notes', 'photo', 'createdAt', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
         data.code is string && data.code == aparId && data.code.size() >= 1 && data.code.size() <= 32 && data.code.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -298,6 +298,7 @@ service cloud.firestore {
         data.inspector is string && data.inspector.size() <= 120 &&
         isValidAparChecklist(data.checklist) &&
         data.notes is string && data.notes.size() <= 400 &&
+        (!('photo' in data.keys()) || (data.photo is string && data.photo.size() <= 200000)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
