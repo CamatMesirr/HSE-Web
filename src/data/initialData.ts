@@ -143,62 +143,62 @@ export function getInitials(fullName: string): string {
 
 export function buildFieldDocSvg(sceneType: string, mode: 'before' | 'after' = 'before'): string {
   const isAfter = mode === 'after';
-  const badgeBg = isAfter ? '#0F766E' : '#B45309';
+  const badgeBg = isAfter ? '#2F7A4A' : '#B07A1A';
   const badgeText = isAfter ? 'AFTER • VERIFIED' : 'BEFORE • TEMUAN';
   let sceneGraphic = '';
 
   if (sceneType === 'hauling') {
     sceneGraphic = isAfter
-      ? `<rect x="0" y="135" width="400" height="125" fill="#94A3B8"/>
-         <path d="M90 260 L165 135 L235 135 L310 260 Z" fill="#64748B"/>
-         <line x1="200" y1="135" x2="200" y2="260" stroke="#F8FAFC" stroke-width="3" stroke-dasharray="10 8"/>
-         <rect x="62" y="112" width="32" height="32" rx="16" fill="#FFFFFF" stroke="#DC2626" stroke-width="4"/>
+      ? `<rect x="0" y="135" width="400" height="125" fill="#A39A89"/>
+         <path d="M90 260 L165 135 L235 135 L310 260 Z" fill="#8A8172"/>
+         <line x1="200" y1="135" x2="200" y2="260" stroke="#F6F1E7" stroke-width="3" stroke-dasharray="10 8"/>
+         <rect x="62" y="112" width="32" height="32" rx="16" fill="#FDFBF6" stroke="#9E2B1E" stroke-width="4"/>
          <text x="78" y="132" font-size="11" font-weight="bold" text-anchor="middle" fill="#0F172A">20</text>
-         <rect x="76" y="144" width="4" height="34" fill="#334155"/>
-         <circle cx="322" cy="138" r="9" fill="#F59E0B"/>
+         <rect x="76" y="144" width="4" height="34" fill="#453E36"/>
+         <circle cx="322" cy="138" r="9" fill="#B07A1A"/>
          <rect x="312" y="149" width="20" height="28" rx="4" fill="#84CC16"/>
-         <rect x="336" y="142" width="16" height="11" fill="#EF4444"/>
-         <line x1="336" y1="142" x2="336" y2="174" stroke="#1E293B" stroke-width="2.5"/>`
+         <rect x="336" y="142" width="16" height="11" fill="#9E2B1E"/>
+         <line x1="336" y1="142" x2="336" y2="174" stroke="#28221B" stroke-width="2.5"/>`
       : `<rect x="0" y="135" width="400" height="125" fill="#D6C7B2"/>
          <path d="M85 260 L160 135 L240 135 L315 260 Z" fill="#B8A389"/>
          <circle cx="195" cy="155" r="34" fill="#E7DFD3" opacity="0.85"/>
          <circle cx="230" cy="148" r="28" fill="#DFD5C5" opacity="0.8"/>
          <rect x="165" y="128" width="52" height="34" rx="4" fill="#D97706"/>
-         <circle cx="178" cy="166" r="9" fill="#1E293B"/>
-         <circle cx="206" cy="166" r="9" fill="#1E293B"/>
-         <line x1="65" y1="172" x2="98" y2="178" stroke="#475569" stroke-width="4"/>`;
+         <circle cx="178" cy="166" r="9" fill="#28221B"/>
+         <circle cx="206" cy="166" r="9" fill="#28221B"/>
+         <line x1="65" y1="172" x2="98" y2="178" stroke="#6E665C" stroke-width="4"/>`;
   } else if (sceneType === 'pier') {
     sceneGraphic = isAfter
-      ? `<rect x="0" y="190" width="400" height="70" fill="#CBD5E1"/>
-         <rect x="135" y="75" width="130" height="115" fill="#94A3B8"/>
-         <rect x="115" y="60" width="170" height="24" rx="3" fill="#64748B"/>
-         <line x1="115" y1="45" x2="285" y2="45" stroke="#0F766E" stroke-width="3"/>
-         <line x1="120" y1="45" x2="120" y2="60" stroke="#334155" stroke-width="3"/>
-         <line x1="280" y1="45" x2="280" y2="60" stroke="#334155" stroke-width="3"/>
-         <circle cx="200" cy="36" r="7" fill="#FBBF24"/>
+      ? `<rect x="0" y="190" width="400" height="70" fill="#C9BFA9"/>
+         <rect x="135" y="75" width="130" height="115" fill="#A39A89"/>
+         <rect x="115" y="60" width="170" height="24" rx="3" fill="#8A8172"/>
+         <line x1="115" y1="45" x2="285" y2="45" stroke="#2F7A4A" stroke-width="3"/>
+         <line x1="120" y1="45" x2="120" y2="60" stroke="#453E36" stroke-width="3"/>
+         <line x1="280" y1="45" x2="280" y2="60" stroke="#453E36" stroke-width="3"/>
+         <circle cx="200" cy="36" r="7" fill="#D9A441"/>
          <rect x="192" y="44" width="16" height="16" rx="3" fill="#0D9488"/>
-         <path d="M192 48 Q165 40 155 45" fill="none" stroke="#EF4444" stroke-width="2.5"/>`
-      : `<rect x="0" y="190" width="400" height="70" fill="#CBD5E1"/>
-         <rect x="135" y="75" width="130" height="115" fill="#94A3B8"/>
-         <rect x="115" y="60" width="170" height="24" rx="3" fill="#64748B"/>
-         <circle cx="205" cy="36" r="7" fill="#FBBF24"/>
-         <rect x="197" y="44" width="16" height="16" rx="3" fill="#F97316"/>
-         <circle cx="226" cy="48" r="14" fill="none" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="4 3"/>`;
+         <path d="M192 48 Q165 40 155 45" fill="none" stroke="#9E2B1E" stroke-width="2.5"/>`
+      : `<rect x="0" y="190" width="400" height="70" fill="#C9BFA9"/>
+         <rect x="135" y="75" width="130" height="115" fill="#A39A89"/>
+         <rect x="115" y="60" width="170" height="24" rx="3" fill="#8A8172"/>
+         <circle cx="205" cy="36" r="7" fill="#D9A441"/>
+         <rect x="197" y="44" width="16" height="16" rx="3" fill="#DF7A2E"/>
+         <circle cx="226" cy="48" r="14" fill="none" stroke="#9E2B1E" stroke-width="2.5" stroke-dasharray="4 3"/>`;
   } else if (sceneType === 'crane') {
     sceneGraphic = isAfter
-      ? `<rect x="0" y="185" width="400" height="75" fill="#CBD5E1"/>
+      ? `<rect x="0" y="185" width="400" height="75" fill="#C9BFA9"/>
          <rect x="95" y="155" width="75" height="28" rx="4" fill="#EAB308"/>
          <line x1="150" y1="158" x2="245" y2="55" stroke="#CA8A04" stroke-width="7"/>
-         <line x1="245" y1="55" x2="245" y2="125" stroke="#334155" stroke-width="2"/>
-         <polygon points="75,185 81,165 87,185" fill="#F97316"/>
-         <polygon points="185,185 191,165 197,185" fill="#F97316"/>
-         <polygon points="295,185 301,165 307,185" fill="#F97316"/>
-         <line x1="81" y1="172" x2="301" y2="172" stroke="#EF4444" stroke-width="2.5" stroke-dasharray="6 4"/>`
-      : `<rect x="0" y="185" width="400" height="75" fill="#CBD5E1"/>
+         <line x1="245" y1="55" x2="245" y2="125" stroke="#453E36" stroke-width="2"/>
+         <polygon points="75,185 81,165 87,185" fill="#DF7A2E"/>
+         <polygon points="185,185 191,165 197,185" fill="#DF7A2E"/>
+         <polygon points="295,185 301,165 307,185" fill="#DF7A2E"/>
+         <line x1="81" y1="172" x2="301" y2="172" stroke="#9E2B1E" stroke-width="2.5" stroke-dasharray="6 4"/>`
+      : `<rect x="0" y="185" width="400" height="75" fill="#C9BFA9"/>
          <rect x="95" y="155" width="75" height="28" rx="4" fill="#EAB308"/>
          <line x1="150" y1="158" x2="245" y2="55" stroke="#CA8A04" stroke-width="7"/>
-         <line x1="245" y1="55" x2="245" y2="132" stroke="#334155" stroke-width="2"/>
-         <rect x="220" y="132" width="50" height="16" fill="#64748B"/>
+         <line x1="245" y1="55" x2="245" y2="132" stroke="#453E36" stroke-width="2"/>
+         <rect x="220" y="132" width="50" height="16" fill="#8A8172"/>
          <circle cx="245" cy="166" r="7" fill="#0284C7"/>
          <rect x="238" y="174" width="14" height="14" fill="#3B82F6"/>`;
   } else if (sceneType === 'trench') {
@@ -206,44 +206,44 @@ export function buildFieldDocSvg(sceneType: string, mode: 'before' | 'after' = '
       ? `<rect x="0" y="120" width="115" height="140" fill="#A89078"/>
          <rect x="285" y="120" width="115" height="140" fill="#A89078"/>
          <rect x="115" y="210" width="170" height="50" fill="#78634F"/>
-         <rect x="115" y="115" width="10" height="95" fill="#475569"/>
-         <rect x="275" y="115" width="10" height="95" fill="#475569"/>
-         <line x1="125" y1="140" x2="275" y2="140" stroke="#334155" stroke-width="5"/>
-         <line x1="125" y1="175" x2="275" y2="175" stroke="#334155" stroke-width="5"/>
-         <line x1="152" y1="112" x2="142" y2="210" stroke="#F59E0B" stroke-width="3"/>
-         <line x1="166" y1="112" x2="156" y2="210" stroke="#F59E0B" stroke-width="3"/>`
+         <rect x="115" y="115" width="10" height="95" fill="#6E665C"/>
+         <rect x="275" y="115" width="10" height="95" fill="#6E665C"/>
+         <line x1="125" y1="140" x2="275" y2="140" stroke="#453E36" stroke-width="5"/>
+         <line x1="125" y1="175" x2="275" y2="175" stroke="#453E36" stroke-width="5"/>
+         <line x1="152" y1="112" x2="142" y2="210" stroke="#B07A1A" stroke-width="3"/>
+         <line x1="166" y1="112" x2="156" y2="210" stroke="#B07A1A" stroke-width="3"/>`
       : `<rect x="0" y="120" width="115" height="140" fill="#A89078"/>
          <rect x="285" y="120" width="115" height="140" fill="#A89078"/>
          <rect x="115" y="210" width="170" height="50" fill="#78634F"/>
          <path d="M115 135 Q132 165 115 205" fill="#8C735B"/>
          <path d="M285 140 Q268 170 285 205" fill="#8C735B"/>
-         <circle cx="115" cy="165" r="18" fill="none" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="4 3"/>`;
+         <circle cx="115" cy="165" r="18" fill="none" stroke="#9E2B1E" stroke-width="2.5" stroke-dasharray="4 3"/>`;
   } else if (sceneType === 'electrical') {
     sceneGraphic = isAfter
-      ? `<rect x="0" y="185" width="400" height="75" fill="#CBD5E1"/>
-         <rect x="135" y="95" width="130" height="75" rx="6" fill="#475569"/>
-         <rect x="130" y="170" width="140" height="15" fill="#1E293B"/>
-         <path d="M265 135 Q315 135 345 165" fill="none" stroke="#0F766E" stroke-width="5" stroke-linecap="round"/>
-         <rect x="155" y="112" width="40" height="24" rx="3" fill="#0F766E"/>`
-      : `<rect x="0" y="185" width="400" height="75" fill="#CBD5E1"/>
+      ? `<rect x="0" y="185" width="400" height="75" fill="#C9BFA9"/>
+         <rect x="135" y="95" width="130" height="75" rx="6" fill="#6E665C"/>
+         <rect x="130" y="170" width="140" height="15" fill="#28221B"/>
+         <path d="M265 135 Q315 135 345 165" fill="none" stroke="#2F7A4A" stroke-width="5" stroke-linecap="round"/>
+         <rect x="155" y="112" width="40" height="24" rx="3" fill="#2F7A4A"/>`
+      : `<rect x="0" y="185" width="400" height="75" fill="#C9BFA9"/>
          <ellipse cx="265" cy="208" rx="65" ry="14" fill="#38BDF8" opacity="0.55"/>
-         <rect x="135" y="110" width="120" height="75" rx="6" fill="#475569"/>
-         <path d="M255 155 Q275 208 330 205" fill="none" stroke="#1E293B" stroke-width="4"/>
-         <circle cx="278" cy="204" r="12" fill="none" stroke="#DC2626" stroke-width="2.5"/>`;
+         <rect x="135" y="110" width="120" height="75" rx="6" fill="#6E665C"/>
+         <path d="M255 155 Q275 208 330 205" fill="none" stroke="#28221B" stroke-width="4"/>
+         <circle cx="278" cy="204" r="12" fill="none" stroke="#9E2B1E" stroke-width="2.5"/>`;
   } else {
     sceneGraphic = isAfter
-      ? `<rect x="0" y="180" width="400" height="80" fill="#CBD5E1"/>
-         <rect x="115" y="115" width="110" height="48" rx="6" fill="#F59E0B"/>
-         <circle cx="235" cy="155" r="26" fill="#475569"/>
-         <circle cx="135" cy="162" r="20" fill="#1E293B"/>
-         <rect x="275" y="112" width="48" height="62" rx="4" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.5"/>
-         <path d="M288 135 L296 143 L312 127" fill="none" stroke="#0F766E" stroke-width="3"/>`
-      : `<rect x="0" y="180" width="400" height="80" fill="#CBD5E1"/>
-         <rect x="125" y="115" width="115" height="48" rx="6" fill="#F59E0B"/>
-         <circle cx="250" cy="155" r="26" fill="#475569"/>
-         <circle cx="145" cy="162" r="20" fill="#1E293B"/>
-         <rect x="280" y="115" width="44" height="56" rx="4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
-         <text x="302" y="149" font-size="20" font-weight="bold" text-anchor="middle" fill="#DC2626">?</text>`;
+      ? `<rect x="0" y="180" width="400" height="80" fill="#C9BFA9"/>
+         <rect x="115" y="115" width="110" height="48" rx="6" fill="#B07A1A"/>
+         <circle cx="235" cy="155" r="26" fill="#6E665C"/>
+         <circle cx="135" cy="162" r="20" fill="#28221B"/>
+         <rect x="275" y="112" width="48" height="62" rx="4" fill="#FDFBF6" stroke="#2F7A4A" stroke-width="2.5"/>
+         <path d="M288 135 L296 143 L312 127" fill="none" stroke="#2F7A4A" stroke-width="3"/>`
+      : `<rect x="0" y="180" width="400" height="80" fill="#C9BFA9"/>
+         <rect x="125" y="115" width="115" height="48" rx="6" fill="#B07A1A"/>
+         <circle cx="250" cy="155" r="26" fill="#6E665C"/>
+         <circle cx="145" cy="162" r="20" fill="#28221B"/>
+         <rect x="280" y="115" width="44" height="56" rx="4" fill="#FDFBF6" stroke="#9E2B1E" stroke-width="2"/>
+         <text x="302" y="149" font-size="20" font-weight="bold" text-anchor="middle" fill="#9E2B1E">?</text>`;
   }
 
   const svgString = `
@@ -251,28 +251,28 @@ export function buildFieldDocSvg(sceneType: string, mode: 'before' | 'after' = '
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#E2E8F0"/>
-          <stop offset="100%" stop-color="#F8FAFC"/>
+          <stop offset="100%" stop-color="#F6F1E7"/>
         </linearGradient>
       </defs>
       <rect width="400" height="260" fill="url(#sky)"/>
       ${sceneGraphic}
       <rect x="14" y="14" width="132" height="24" rx="12" fill="${badgeBg}"/>
-      <text x="80" y="29" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle" fill="#FFFFFF">${badgeText}</text>
-      <text x="386" y="248" font-family="sans-serif" font-size="9" text-anchor="end" fill="#475569">PT. DMT • HSE Field Documentation</text>
+      <text x="80" y="29" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle" fill="#FDFBF6">${badgeText}</text>
+      <text x="386" y="248" font-family="sans-serif" font-size="9" text-anchor="end" fill="#6E665C">PT. DMT • HSE Field Documentation</text>
     </svg>
   `.trim();
 
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
 }
 
-export function buildEmployeeAvatarSvg(initials: string, bgHex = '#0F766E'): string {
+export function buildEmployeeAvatarSvg(initials: string, bgHex = '#2F7A4A'): string {
   const safeInitials = initials.replace(/[<>&"']/g, '').slice(0, 3).toUpperCase();
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
       <rect width="120" height="120" fill="${bgHex}"/>
-      <circle cx="60" cy="44" r="20" fill="#FFFFFF" opacity="0.22"/>
-      <path d="M24 114 C24 86, 96 86, 96 114" fill="#FFFFFF" opacity="0.22"/>
-      <text x="60" y="68" font-family="sans-serif" font-size="34" font-weight="bold" text-anchor="middle" fill="#FFFFFF">${safeInitials}</text>
+      <circle cx="60" cy="44" r="20" fill="#FDFBF6" opacity="0.22"/>
+      <path d="M24 114 C24 86, 96 86, 96 114" fill="#FDFBF6" opacity="0.22"/>
+      <text x="60" y="68" font-family="sans-serif" font-size="34" font-weight="bold" text-anchor="middle" fill="#FDFBF6">${safeInitials}</text>
     </svg>
   `.trim();
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -283,8 +283,8 @@ export const FALLBACK_NO_PHOTO_SVG =
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260">
       <rect width="400" height="260" fill="#F1F5F9"/>
-      <text x="200" y="126" font-family="sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#64748B">Tidak ada foto temuan terlampir</text>
-      <text x="200" y="146" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#94A3B8">PT. Daya Mulia Turangga • HSE Log</text>
+      <text x="200" y="126" font-family="sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#8A8172">Tidak ada foto temuan terlampir</text>
+      <text x="200" y="146" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#A39A89">PT. Daya Mulia Turangga • HSE Log</text>
     </svg>`
   );
 
@@ -392,21 +392,21 @@ export function getK3AttachmentMeta(
 ): { badge: string; toneClass: string; kind: 'image' | 'pdf' | 'office' | 'text' } {
   const lower = (fileName || '').toLowerCase();
   if (fileData.startsWith('data:image/') || /\.(jpg|jpeg|png|webp)$/.test(lower)) {
-    return { badge: 'GAMBAR', toneClass: 'bg-[#E8F0FE] text-[#1967D2]', kind: 'image' };
+    return { badge: 'GAMBAR', toneClass: 'bg-[#FBE3C8] text-[#7A4A12]', kind: 'image' };
   }
   if (fileData.startsWith('data:application/pdf') || lower.endsWith('.pdf')) {
-    return { badge: 'PDF', toneClass: 'bg-[#FCE8E6] text-[#D93025]', kind: 'pdf' };
+    return { badge: 'PDF', toneClass: 'bg-[#F7E4D9] text-[#9E2B1E]', kind: 'pdf' };
   }
   if (lower.endsWith('.docx') || lower.endsWith('.doc') || fileData.includes('word')) {
-    return { badge: 'WORD', toneClass: 'bg-[#E8F0FE] text-[#1967D2]', kind: 'office' };
+    return { badge: 'WORD', toneClass: 'bg-[#FBE3C8] text-[#7A4A12]', kind: 'office' };
   }
   if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || fileData.includes('excel') || fileData.includes('spreadsheet')) {
-    return { badge: 'EXCEL', toneClass: 'bg-[#E6F4EA] text-[#1E8E3E]', kind: 'office' };
+    return { badge: 'EXCEL', toneClass: 'bg-[#DDEBD9] text-[#2F7A4A]', kind: 'office' };
   }
   if (lower.endsWith('.csv') || fileData.startsWith('data:text/csv')) {
-    return { badge: 'CSV', toneClass: 'bg-[#E6F4EA] text-[#1E8E3E]', kind: 'text' };
+    return { badge: 'CSV', toneClass: 'bg-[#DDEBD9] text-[#2F7A4A]', kind: 'text' };
   }
-  return { badge: 'DOKUMEN', toneClass: 'bg-[#F1F3F4] text-[#3C4043]', kind: 'text' };
+  return { badge: 'DOKUMEN', toneClass: 'bg-[#EDE6D6] text-[#453E36]', kind: 'text' };
 }
 
 export function dataUrlToBlobUrl(dataUrl: string): string | null {
@@ -787,7 +787,7 @@ export const initialEmployees: EmployeeRecord[] = [
       ktpFileData: '',
       kkFileData: '',
     },
-    photo: buildEmployeeAvatarSvg('HK', '#0F766E'),
+    photo: buildEmployeeAvatarSvg('HK', '#2F7A4A'),
     certifications: [
       {
         name: 'Ahli K3 Utama Konstruksi (BNSP)',
@@ -848,7 +848,7 @@ export const initialEmployees: EmployeeRecord[] = [
       ktpFileData: '',
       kkFileData: '',
     },
-    photo: buildEmployeeAvatarSvg('BS', '#B45309'),
+    photo: buildEmployeeAvatarSvg('BS', '#B07A1A'),
     certifications: [
       {
         name: 'SIO Operator Mobile/Crawler Crane Kelas II',
@@ -1107,7 +1107,7 @@ export function computeAparHealth(apar: AparRecord): AparHealthSummary {
 
   const statusLabel =
     status === 'EXPIRED'
-      ? 'Kadaluarsa · Refill'
+      ? 'Kadaluarsa — Refill'
       : status === 'MAINTENANCE'
         ? 'Perlu Maintenance'
         : 'Siap Pakai';
