@@ -19,7 +19,6 @@ import {
   computeAparHealth,
   formatShortIdDate,
   getTodayIsoDate,
-  zoneLabels,
 } from '../data/initialData';
 import type { AparChecklist, AparFilter, AparRecord, ZoneKey } from '../types/hse';
 
@@ -197,7 +196,7 @@ export const AparSection: React.FC<AparSectionProps> = ({
             <div className="text-2xl font-semibold text-ink tabular-nums">
               {summary.total}
             </div>
-            <p className="text-xs text-muted mt-0.5 truncate">{zoneLabels[currentZone]}</p>
+            <p className="text-xs text-muted mt-0.5 truncate">Seluruh Proyek Tol</p>
           </div>
         </div>
 
@@ -319,7 +318,7 @@ export const AparSection: React.FC<AparSectionProps> = ({
                 Tidak ada unit APAR yang sesuai filter
               </p>
               <p className="text-xs text-muted">
-                Ubah kata kunci pencarian, zona proyek, atau tambahkan unit APAR baru.
+                Ubah kata kunci pencarian atau tambahkan unit APAR baru.
               </p>
             </div>
           ) : (
@@ -377,6 +376,28 @@ export const AparSection: React.FC<AparSectionProps> = ({
                         {zoneShortLabels[item.zone]} — Dicek terakhir{' '}
                         {formatShortIdDate(item.lastCheckedDate)} oleh {item.inspector}
                       </p>
+                      {item.photo && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            window.open(item.photo || '', '_blank', 'noopener,noreferrer')
+                          }
+                          title="Lihat foto unit APAR ukuran penuh"
+                          className="group mt-1.5 inline-flex items-center gap-2 cursor-pointer"
+                        >
+                          <span className="relative w-14 h-10 rounded-md overflow-hidden border border-rule bg-paper-3 shrink-0 inline-block">
+                            <img
+                              src={item.photo}
+                              alt={`Foto unit ${item.code}`}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                            />
+                          </span>
+                          <span className="text-xs font-medium text-accent-deep group-hover:underline underline-offset-2">
+                            Lihat Foto Unit
+                          </span>
+                        </button>
+                      )}
                     </div>
 
                     {/* Col 2: Countdown EXP & Maintenance + Checklist Score */}
