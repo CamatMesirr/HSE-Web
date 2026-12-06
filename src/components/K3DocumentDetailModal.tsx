@@ -17,7 +17,7 @@ import {
   getK3AttachmentMeta,
   isSafeK3AttachmentDataUrl,
   K3_ATTACHMENT_ACCEPT,
-  K3_DOC_CATEGORY_META,
+  getK3DocCategoryMeta,
   readK3AttachmentFile,
 } from '../data/initialData';
 import type { K3DocumentRecord } from '../types/hse';
@@ -80,7 +80,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
 
   if (!documentItem) return null;
 
-  const catMeta = K3_DOC_CATEGORY_META[documentItem.category];
+  const catMeta = getK3DocCategoryMeta(documentItem.category);
   const isTemplate = documentItem.kind === 'TEMPLATE';
   const attachmentMeta = hasSafeAttachment
     ? getK3AttachmentMeta(documentItem.fileName, documentItem.fileData)
