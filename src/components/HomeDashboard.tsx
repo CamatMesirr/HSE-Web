@@ -21,6 +21,9 @@ import type {
   SidebarModule,
   ZoneKey,
 } from '../types/hse';
+import { AnimatedGroup } from './motion/animated-group';
+import { CountUp } from './motion/count-up';
+import { AreaSparkline, BarSparkline } from './charts/sparkline';
 
 interface HomeDashboardProps {
   userName: string;
@@ -40,6 +43,9 @@ interface HomeDashboardProps {
   onOpenEmployeeModal: () => void;
   onOpenManHours: () => void;
   onOpenCapaLightbox: (id: string) => void;
+  /** Deret bulanan tahun aktif dari catatan man-hours nyata (App) — hanya
+   *  bulan yang ada catatannya, tanpa zero-fill. Untuk sparkline kartu ini. */
+  manhoursSeries?: { period: string; manhours: number; trir: number | null }[];
 }
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
@@ -60,6 +66,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onOpenEmployeeModal,
   onOpenManHours,
   onOpenCapaLightbox,
+  manhoursSeries,
 }) => {
   const firstName = useMemo(() => {
     const cleaned = (userName || 'Tim HSE').trim();
@@ -122,6 +129,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     return count;
   }, [zoneEmployees]);
 
+  const findingsSeries = useMemo(
+    () =>
+      realStats.trend.labels.map((label, i) => ({
+        label,
+        value:
+          (realStats.trend.uc[i] ?? 0) +
+          (realStats.trend.ua[i] ?? 0) +
+          (realStats.trend.nm[i] ?? 0) +
+          (realStats.trend.kk[i] ?? 0),
+      })),
+    [realStats.trend],
+  );
+
   const k3DocsSummary = useMemo(() => {
     const zoneDocs = k3Docs.filter(
       (doc) => currentZone === 'ALL' || doc.zone === 'ALL' || doc.zone === currentZone
@@ -159,7 +179,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenReportModal}
-              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap active:scale-[0.98]"
             >
               <Camera className="w-3.5 h-3.5" />
               <span>Catat Temuan</span>
@@ -167,21 +187,21 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenAparModal}
-              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer active:scale-[0.98] whitespace-nowrap"
             >
               <span>Tambah APAR</span>
             </button>
             <button
               type="button"
               onClick={onOpenK3DocModal}
-              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer active:scale-[0.98] whitespace-nowrap"
             >
               <span>Dokumen K3</span>
             </button>
             <button
               type="button"
               onClick={onOpenEmployeeModal}
-              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 bg-paper-2 hover:bg-paper-3 text-ink border border-rule px-4 h-10 rounded-md text-xs font-medium transition-transform cursor-pointer active:scale-[0.98] whitespace-nowrap"
             >
               <UserPlus className="w-3.5 h-3.5 text-green" />
               <span>Karyawan Baru</span>
@@ -191,11 +211,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       </section>
 
       {/* Ruled figures row: the four module figures, units attached, no icon tiles */}
-      <section
-        aria-label="Ringkasan Cepat Modul HSE"
-        className="ruled grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5"
-      >
-        <div className="py-5 flex flex-col justify-between group min-h-10">
+      <section aria-label="Ringkasan Cepat Modul HSE">
+        <AnimatedGroup
+          preset="fade"
+          variants={{
+            container: { visible: { transition: { staggerChildren: 0.05 } } },
+            item: {
+              hidden: { opacity: 0 },
+              visible: { opacity: 1, transition: { duration: 0.25, ease: 'easeOut' } },
+            },
+          }}
+          className="ruled grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5"
+        >
+        <div className="py-5 flex flex-col justify-between group min-h-10 h-full">
           <button
             type="button"
             onClick={() => onNavigate('OVERVIEW')}
@@ -214,8 +242,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             ) : (
               <>
                 <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
-                  {realStats.manhours.manhours.toLocaleString('id-ID')}
+                  <CountUp value={realStats.manhours.manhours} />
                 </span>
+                {manhoursSeries && manhoursSeries.length >= 2 && (
+                  <AreaSparkline
+                    data={manhoursSeries}
+                    dataKey="manhours"
+                    height={28}
+                    color="#1D4ED8"
+                    fill="gradient"
+                    animationDuration={250}
+                    aria-label="Tren Safe Man-Hours bulanan tahun ini"
+                    className="my-2"
+                  />
+                )}
                 <span className="text-xs text-muted tabular-nums">
                   TRIR{' '}
                   {realStats.manhours.trir === null
@@ -250,13 +290,24 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('CAPA')}
-          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
+          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10 h-full w-full"
         >
           <span className="text-xs font-medium text-muted">Temuan CAPA</span>
           <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
-            {openCapaList.length}{' '}
+            <CountUp value={openCapaList.length} />{' '}
             <span className="text-sm font-medium text-muted">Open</span>
           </span>
+          {findingsSeries.length >= 2 && (
+            <BarSparkline
+              data={findingsSeries}
+              dataKey="value"
+              height={28}
+              color="#1D4ED8"
+              animationDuration={250}
+              aria-label="Temuan per periode"
+              className="my-2"
+            />
+          )}
           <span className="text-xs text-muted tabular-nums">
             {zoneCapa.length === 0
               ? 'Belum ada temuan pada periode ini'
@@ -271,11 +322,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('APAR')}
-          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
+          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10 h-full w-full"
         >
           <span className="text-xs font-medium text-muted">Kesiapan APAR</span>
           <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
-            {aparStats.ready}/{aparStats.total}{' '}
+            <CountUp value={aparStats.ready} />/{aparStats.total}{' '}
             <span className="text-sm font-medium text-muted">Siap</span>
           </span>
           <span className="text-xs text-muted tabular-nums">
@@ -294,11 +345,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('EMPLOYEES')}
-          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10"
+          className="text-left py-5 flex flex-col justify-between cursor-pointer group min-h-10 h-full w-full"
         >
           <span className="text-xs font-medium text-muted">Personel &amp; SIO</span>
           <span className="font-mono text-2xl font-medium text-ink tabular-nums my-2">
-            {zoneEmployees.length}{' '}
+            <CountUp value={zoneEmployees.length} />{' '}
             <span className="text-sm font-medium text-muted">Personel</span>
           </span>
           <span className="text-xs text-muted tabular-nums">
@@ -311,6 +362,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </span>
         </button>
+        </AnimatedGroup>
       </section>
 
       {/* Diagram temuan & kategori bahaya periode aktif */}
@@ -351,7 +403,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   <button
                     type="button"
                     onClick={onOpenReportModal}
-                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer active:scale-[0.98]"
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <span>Catat Temuan</span>
@@ -464,7 +516,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAparModal}
-                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer active:scale-[0.98]"
                   >
                     <span>Tambah APAR</span>
                   </button>
