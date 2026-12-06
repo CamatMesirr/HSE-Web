@@ -53,10 +53,16 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Write service-account file (from repo secret)
-        run: |
-          printf '%s' "${{ secrets.FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 }}" > "$HOME/firebase-service-account.json"
-          chmod 600 "$HOME/firebase-service-account.json"
+      # Authenticate via google-github-actions/auth: it writes the
+      # service-account JSON itself and sets GOOGLE_APPLICATION_CREDENTIALS
+      # (Application Default Credentials). The script no longer parses
+      # any service-account file, so shell-quoting / log-masking of the
+      # secret cannot corrupt the credentials (that JSON.parse failure
+      # killed the previous dry run, 47693630292).
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 }}
 
       - name: Prepare migration runner (scratch dir, not the repo)
         run: |
@@ -71,7 +77,6 @@ jobs:
           APPLY_FLAG=""
           if [ "${{ inputs.apply }}" = "true" ]; then APPLY_FLAG="--apply"; fi
           node /tmp/migrate-run/migrate-to-shared-workspace.mjs \
-            --service-account="$HOME/firebase-service-account.json" \
             --source-email="${{ inputs.source_email }}" \
             --database="${{ inputs.database }}" \
             $APPLY_FLAG
@@ -80,7 +85,3 @@ jobs:
         run: |
           echo "After an --apply run, users/project-dmt/k3docs must be 34 documents (22 Template + 12 Arsip)."
           echo "If the log above shows fewer, do NOT merge yet — re-run or check the source workspace."
-
-      - name: Remove service-account file
-        if: always()
-        run: rm -f "$HOME/firebase-service-account.json"
