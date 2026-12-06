@@ -211,14 +211,9 @@ function buildK3DocumentPayload(
     'K3-DMT',
     BLUEPRINT_LIMITS.MAX_K3DOC_NUMBER
   );
+  // Jenis dokumen bebas diisi manual: simpan apa adanya (maks 50 karakter).
   const safeCategory: K3DocumentRecord['category'] =
-    docItem.category === 'PTW' ||
-    docItem.category === 'CHECKLIST' ||
-    docItem.category === 'HIRADC' ||
-    docItem.category === 'SOP' ||
-    docItem.category === 'TBM'
-      ? docItem.category
-      : 'JSA';
+    (docItem.category || '').trim().slice(0, 50) || 'Dokumen K3';
   const safeZone: K3DocumentRecord['zone'] =
     docItem.zone === 'EARTHWORK' || docItem.zone === 'BRIDGE' || docItem.zone === 'PLANT'
       ? docItem.zone
@@ -512,7 +507,8 @@ export function subscribeToWorkspaceData(
             docNumber: String(data.docNumber || d.id),
             // Dokumen lama tanpa kind diperlakukan sebagai arsip.
             kind: (data.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE') as K3DocumentRecord['kind'],
-            category: (data.category || 'JSA') as K3DocumentRecord['category'],
+            category: (String(data.category || '').trim() ||
+              'JSA') as K3DocumentRecord['category'],
             title: String(data.title || ''),
             zone: (data.zone || 'ALL') as K3DocumentRecord['zone'],
             // Deskripsi dokumen lama diambil dari ringkasan (summary) yang dulu diisi.
@@ -734,11 +730,7 @@ export async function updateK3DocumentInFirestore(
     payload.kind = updates.kind;
   }
   if (typeof updates.category === 'string') {
-    payload.category = ['JSA', 'PTW', 'CHECKLIST', 'HIRADC', 'SOP', 'TBM'].includes(
-      updates.category
-    )
-      ? updates.category
-      : 'JSA';
+    payload.category = updates.category.trim().slice(0, 50) || 'Dokumen K3';
   }
   if (typeof updates.title === 'string') {
     payload.title = clamp(updates.title, 160) || 'Dokumen K3 PT. DMT';
