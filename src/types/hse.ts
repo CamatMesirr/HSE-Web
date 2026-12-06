@@ -14,22 +14,32 @@ export type K3DocCategoryFilter = 'ALL' | K3DocCategory;
 export type K3DocStatusFilter = 'ALL' | K3DocStatus;
 export type CloudSyncState = 'idle' | 'syncing' | 'connected' | 'error';
 
+/** Dua jenis dokumen K3: template kosong dan arsip yang sudah terisi/digunakan. */
+export type K3DocKind = 'TEMPLATE' | 'ARCHIVE';
+
 export interface K3DocumentRecord {
+  /** Id internal (dipakai sebagai id dokumen Firestore). Tidak ditampilkan ke pengguna. */
   docNumber: string;
+  kind: K3DocKind;
   category: K3DocCategory;
   title: string;
   zone: ZoneKey;
-  workLocation: string;
-  revision: string;
-  issueDate: string;
-  validUntil: string;
-  preparedBy: string;
-  approvedBy: string;
-  status: K3DocStatus;
-  summary: string;
-  keyControls: string[];
+  /** Deskripsi singkat. Untuk arsip: berisi untuk apa dokumen ini dan pekerjaan apa yang menggunakannya. */
+  description: string;
   fileName: string;
   fileData: string;
+  // --- Field lama (dokumen sebelum penyederhanaan). Tidak lagi ditampilkan
+  // atau diminta di form/detail, tapi dipertahankan agar data lama tetap
+  // terbaca dan tidak hilang dari Firestore. ---
+  workLocation?: string;
+  revision?: string;
+  issueDate?: string;
+  validUntil?: string;
+  preparedBy?: string;
+  approvedBy?: string;
+  status?: K3DocStatus;
+  summary?: string;
+  keyControls?: string[];
 }
 
 export interface AparChecklist {
