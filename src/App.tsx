@@ -49,7 +49,6 @@ import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { ReportModal } from './components/ReportModal';
 import {
   computeAparHealth,
-  computeK3DocValidity,
   formatMonthLabel,
   LOCAL_STORAGE_KEYS,
   zoneLabels,
@@ -75,7 +74,7 @@ import {
   updateAparInspectionInFirestore,
   updateCapaInFirestore,
   updateK3DocumentAttachmentInFirestore,
-  updateK3DocumentStatusInFirestore,
+  updateK3DocumentInFirestore,
 } from './lib/hseFirestore';
 import {
   computeHazardSlices,
@@ -96,6 +95,7 @@ import type {
   CloudSyncState,
   EmployeeRecord,
   HazardCategory,
+  K3DocKind,
   K3DocumentRecord,
   ManHoursRecord,
   PeriodMode,
@@ -198,6 +198,8 @@ export default function App() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [aparFormOpen, setAparFormOpen] = useState(false);
   const [k3DocFormOpen, setK3DocFormOpen] = useState(false);
+  const [k3DocFormKind, setK3DocFormKind] = useState<K3DocKind>('TEMPLATE');
+  const [editingK3Doc, setEditingK3Doc] = useState<K3DocumentRecord | null>(null);
   const [detailK3DocNumber, setDetailK3DocNumber] = useState<string | null>(null);
   const [lightboxItemId, setLightboxItemId] = useState<string | null>(null);
   const [employeeFormOpen, setEmployeeFormOpen] = useState(false);
@@ -506,15 +508,16 @@ export default function App() {
     [aparItems, currentZone]
   );
 
-  const k3DocsAttentionCount = useMemo(
-    () =>
-      k3Docs.filter((doc) => {
-        if (currentZone !== 'ALL' && doc.zone !== 'ALL' && doc.zone !== currentZone) return false;
-        const v = computeK3DocValidity(doc);
-        return v.effectiveStatus === 'REVIEW' || v.effectiveStatus === 'EXPIRED';
-      }).length,
-    [k3Docs, currentZone]
-  );
+  const k3DocsKindCounts = useMemo(() => {
+    let templateCount = 0;
+    let archiveCount = 0;
+    for (const doc of k3Docs) {
+      if (currentZone !== 'ALL' && doc.zone !== 'ALL' && doc.zone !== currentZone) continue;
+      if (doc.kind === 'TEMPLATE') templateCount += 1;
+      else archiveCount += 1;
+    }
+    return { templateCount, archiveCount };
+  }, [k3Docs, currentZone]);
 
   const nextCapaNumber = useMemo(
     () => getNextNumericSuffix(capaItems.map((c) => c.id), 1),
@@ -524,11 +527,6 @@ export default function App() {
   const nextAparNumber = useMemo(
     () => getNextNumericSuffix(aparItems.map((a) => a.code), 3),
     [aparItems]
-  );
-
-  const nextK3DocNumber = useMemo(
-    () => getNextNumericSuffix(k3Docs.map((d) => d.docNumber), 23),
-    [k3Docs]
   );
 
   const nextEmployeeSequence = useMemo(
@@ -741,25 +739,30 @@ export default function App() {
     try {
       await createK3DocumentInFirestore(user.uid, newDoc);
       setK3DocFormOpen(false);
-      showToast(`Dokumen K3 ${newDoc.docNumber} berhasil disimpan ke Cloud.`, 'success');
+      setEditingK3Doc(null);
+      showToast(`Dokumen "${newDoc.title}" berhasil disimpan ke Cloud.`, 'success');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
     }
   };
 
-  const handleUpdateK3DocStatus = async (
+  const handleUpdateK3Doc = async (
     docNumber: string,
     updates: {
-      status: K3DocumentRecord['status'];
-      approvedBy?: string;
-      validUntil?: string;
-    },
-    successMessage: string
+      kind?: K3DocumentRecord['kind'];
+      category?: K3DocumentRecord['category'];
+      title?: string;
+      description?: string;
+      fileName?: string;
+      fileData?: string;
+    }
   ) => {
     if (isReadOnly || !user) return;
     try {
-      await updateK3DocumentStatusInFirestore(user.uid, docNumber, updates);
-      showToast(successMessage, 'success');
+      await updateK3DocumentInFirestore(user.uid, docNumber, updates);
+      setK3DocFormOpen(false);
+      setEditingK3Doc(null);
+      showToast('Dokumen K3 berhasil diperbarui.', 'success');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
     }
@@ -775,8 +778,8 @@ export default function App() {
       await updateK3DocumentAttachmentInFirestore(user.uid, docNumber, { fileName, fileData });
       showToast(
         fileName
-          ? `Berkas "${fileName}" berhasil diunggah ke dokumen ${docNumber}.`
-          : `Lampiran berkas pada dokumen ${docNumber} telah dihapus.`,
+          ? `Berkas "${fileName}" berhasil diunggah.`
+          : 'Lampiran berkas telah dihapus.',
         fileName ? 'success' : 'info'
       );
     } catch (err) {
@@ -788,7 +791,7 @@ export default function App() {
     if (isReadOnly || !user) return;
     try {
       await deleteK3DocumentInFirestore(user.uid, docNumber);
-      showToast(`Dokumen K3 ${docNumber} telah dihapus.`, 'info');
+      showToast('Dokumen K3 telah dihapus.', 'info');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
     }
@@ -1129,14 +1132,8 @@ export default function App() {
                       key: 'DOCS',
                       label: 'Dokumen K3',
                       icon: FileText,
-                      meta:
-                        k3DocsAttentionCount > 0
-                          ? `${k3DocsAttentionCount} Review`
-                          : String(k3Docs.length),
-                      metaClass:
-                        k3DocsAttentionCount > 0
-                          ? 'text-warn font-semibold'
-                          : 'text-muted font-medium',
+                      meta: `${k3DocsKindCounts.templateCount} Tmpl · ${k3DocsKindCounts.archiveCount} Arsip`,
+                      metaClass: 'text-muted font-medium',
                     },
                     {
                       key: 'EMPLOYEES',
@@ -1220,6 +1217,8 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      setK3DocFormKind('TEMPLATE');
+                      setEditingK3Doc(null);
                       setK3DocFormOpen(true);
                       setMobileSidebarOpen(false);
                     }}
@@ -1476,7 +1475,12 @@ export default function App() {
                     onNavigate={handleSelectModule}
                     onOpenReportModal={() => !isReadOnly && setReportModalOpen(true)}
                     onOpenAparModal={() => !isReadOnly && setAparFormOpen(true)}
-                    onOpenK3DocModal={() => !isReadOnly && setK3DocFormOpen(true)}
+                    onOpenK3DocModal={() => {
+                      if (isReadOnly) return;
+                      setK3DocFormKind('TEMPLATE');
+                      setEditingK3Doc(null);
+                      setK3DocFormOpen(true);
+                    }}
                     onOpenEmployeeModal={() => !isReadOnly && setEmployeeFormOpen(true)}
                     onOpenManHours={() => !isReadOnly && setManHoursOpen(true)}
                     onOpenCapaLightbox={(id) => setLightboxItemId(id)}
@@ -1712,7 +1716,12 @@ export default function App() {
                   documents={k3Docs}
                   currentZone={currentZone}
                   isReadOnly={isReadOnly}
-                  onOpenAddModal={() => !isReadOnly && setK3DocFormOpen(true)}
+                  onOpenAddModal={(kind) => {
+                    if (isReadOnly) return;
+                    setK3DocFormKind(kind);
+                    setEditingK3Doc(null);
+                    setK3DocFormOpen(true);
+                  }}
                   onOpenDetailModal={(docNum) => setDetailK3DocNumber(docNum)}
                   onUploadAttachment={handleUpdateK3DocAttachment}
                   onNotify={showToast}
@@ -1774,20 +1783,28 @@ export default function App() {
         <K3DocumentFormModal
           isOpen={k3DocFormOpen}
           currentZone={currentZone}
-          defaultPreparedBy={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
-          nextSequenceNumber={nextK3DocNumber}
-          onClose={() => setK3DocFormOpen(false)}
+          defaultKind={k3DocFormKind}
+          editingDoc={editingK3Doc}
+          onClose={() => {
+            setK3DocFormOpen(false);
+            setEditingK3Doc(null);
+          }}
           onSubmit={handleAddK3Doc}
+          onUpdate={handleUpdateK3Doc}
           onNotify={showToast}
         />
       )}
 
       <K3DocumentDetailModal
         documentItem={activeDetailK3Doc}
-        approverName={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
         isReadOnly={isReadOnly}
         onClose={() => setDetailK3DocNumber(null)}
-        onUpdateStatus={handleUpdateK3DocStatus}
+        onEdit={(doc) => {
+          setDetailK3DocNumber(null);
+          setK3DocFormKind(doc.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE');
+          setEditingK3Doc(doc);
+          setK3DocFormOpen(true);
+        }}
         onUploadAttachment={handleUpdateK3DocAttachment}
         onDelete={handleDeleteK3Doc}
         onNotify={showToast}
