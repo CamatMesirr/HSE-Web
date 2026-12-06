@@ -39,9 +39,9 @@ interface ChartsSectionProps {
 }
 
 const TREND_DATASETS = [
-  { label: 'Unsafe Condition', color: '#B07A1A' },
-  { label: 'Unsafe Act', color: '#2F7A4A' },
-  { label: 'Near Miss', color: '#A39A89' },
+  { label: 'Unsafe Condition', color: '#1D4ED8' },
+  { label: 'Unsafe Act', color: '#7A5200' },
+  { label: 'Near Miss', color: '#5A625C' },
 ];
 
 export const ChartsSection: React.FC<ChartsSectionProps> = ({
@@ -72,8 +72,8 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
       trendChartRef.current = null;
     }
 
-    Chart.defaults.font.family = "'Red Hat Text', sans-serif";
-    Chart.defaults.color = '#6E665C';
+    Chart.defaults.font.family = "ui-sans-serif, system-ui, sans-serif";
+    Chart.defaults.color = '#5A625C';
 
     const isLine = trendChartType === 'line';
     trendChartRef.current = new Chart(ctx, {
@@ -106,13 +106,13 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
               pointStyle: 'circle',
               boxWidth: 7,
               padding: 16,
-              font: { size: 11, weight: 500 },
+              font: { size: 12, weight: 500 },
             },
           },
           tooltip: {
-            backgroundColor: '#28221B',
+            backgroundColor: '#1B1F1C',
             padding: 12,
-            cornerRadius: 12,
+            cornerRadius: 6,
             titleFont: { size: 12, weight: 600 },
             bodyFont: { size: 12 },
           },
@@ -121,13 +121,13 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
           x: {
             grid: { display: false },
             border: { display: false },
-            ticks: { font: { size: 11 } },
+            ticks: { font: { size: 12 } },
           },
           y: {
             beginAtZero: true,
-            grid: { color: '#EDE6D6' },
+            grid: { color: '#E9EBE7' },
             border: { display: false },
-            ticks: { precision: 0, font: { size: 11 } },
+            ticks: { precision: 0, font: { size: 12 } },
           },
         },
       },
@@ -163,7 +163,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
             data: hazardSlices.map((slice) => slice.count),
             backgroundColor: hazardSlices.map((slice) => slice.color),
             borderWidth: 3,
-            borderColor: '#FDFBF6',
+            borderColor: '#FFFFFF',
             hoverOffset: 4,
           },
         ],
@@ -175,9 +175,9 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#28221B',
+            backgroundColor: '#1B1F1C',
             padding: 12,
-            cornerRadius: 12,
+            cornerRadius: 6,
             callbacks: {
               label(context) {
                 const slice = hazardSlices[context.dataIndex];
@@ -234,28 +234,28 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
       className="grid grid-cols-1 lg:grid-cols-12 gap-5"
     >
       {/* Grafik 1: hanya temuan lapangan */}
-      <div className="lg:col-span-7 bg-paper-2 rounded-[14px] p-6 border border-[#DDD5C2] flex flex-col">
+      <div className="lg:col-span-7 bg-paper-2 rounded-xl p-6 border border-rule flex flex-col">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#28221B]">
+            <h2 className="text-base font-semibold text-ink">
               Temuan Lapangan
             </h2>
-            <p className="text-xs text-[#6E665C] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Unsafe Condition, Unsafe Act &amp; Near Miss — {periodLabel}
               {totalFindings === 0
                 ? ' — belum ada temuan pada periode ini'
                 : ` — ${totalFindings} temuan`}
             </p>
           </div>
-          <div className="inline-flex bg-[#EDE6D6] p-1 rounded-md self-start shrink-0">
+          <div className="inline-flex bg-paper-3 p-1 rounded-md self-start shrink-0">
             <button
               type="button"
               onClick={() => setTrendChartType('bar')}
               aria-pressed={trendChartType === 'bar'}
               className={`px-3.5 py-1 text-xs font-medium rounded-md transition duration-150 cursor-pointer whitespace-nowrap ${
                 trendChartType === 'bar'
-                  ? 'bg-paper-2 text-[#7A4A12] shadow-[0_1px_2px_rgba(40,34,27,0.12)]'
-                  : 'text-[#6E665C] hover:text-[#28221B]'
+                  ? 'bg-white text-ink ring-1 ring-inset ring-rule'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               Batang
@@ -266,8 +266,8 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
               aria-pressed={trendChartType === 'line'}
               className={`px-3.5 py-1 text-xs font-medium rounded-md transition duration-150 cursor-pointer whitespace-nowrap ${
                 trendChartType === 'line'
-                  ? 'bg-paper-2 text-[#7A4A12] shadow-[0_1px_2px_rgba(40,34,27,0.12)]'
-                  : 'text-[#6E665C] hover:text-[#28221B]'
+                  ? 'bg-white text-ink ring-1 ring-inset ring-rule'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               Garis
@@ -280,13 +280,13 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
       </div>
 
       {/* Grafik 2: distribusi kategori bahaya dari CAPA nyata */}
-      <div className="lg:col-span-5 bg-paper-2 rounded-[14px] p-6 border border-[#DDD5C2] flex flex-col">
+      <div className="lg:col-span-5 bg-paper-2 rounded-xl p-6 border border-rule flex flex-col">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#28221B]">
+            <h2 className="text-base font-semibold text-ink">
               Distribusi Kategori Bahaya
             </h2>
-            <p className="text-xs text-[#6E665C] mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Dihitung dari temuan CAPA nyata — {periodLabel}
             </p>
           </div>
@@ -294,7 +294,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
             <button
               type="button"
               onClick={onManageHazards}
-              className="shrink-0 px-3 py-1.5 rounded-md text-xs font-medium text-[#7A4A12] bg-[#FBE3C8] hover:bg-[#F6ECD2] transition cursor-pointer whitespace-nowrap"
+              className="shrink-0 px-3 py-1.5 rounded-md text-xs font-medium text-ink bg-white border border-rule hover:bg-paper-3 transition cursor-pointer whitespace-nowrap"
             >
               Kelola Kategori
             </button>
@@ -302,10 +302,10 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
         </div>
         {totalFindings === 0 ? (
           <div className="relative min-h-[200px] w-full flex flex-col items-center justify-center text-center my-auto px-4">
-            <p className="text-xs font-medium text-[#28221B]">
+            <p className="text-xs font-medium text-ink">
               Belum ada temuan pada periode ini
             </p>
-            <p className="text-xs text-[#6E665C] mt-1 leading-relaxed">
+            <p className="text-xs text-muted mt-1 leading-relaxed">
               Catat temuan CAPA terlebih dahulu — diagram terisi otomatis dari
               kategori bahaya temuan tersebut.
             </p>
@@ -315,17 +315,17 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({
             <canvas ref={hazardCanvasRef} />
           </div>
         )}
-        <div className="mt-4 pt-4 border-t border-[#EDE6D6] grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+        <div className="mt-4 pt-4 border-t border-paper-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
           {hazardSlices.map((slice) => (
             <div key={slice.id} className="flex items-center justify-between py-0.5">
-              <span className="flex items-center gap-2 text-[#6E665C] truncate">
+              <span className="flex items-center gap-2 text-muted truncate">
                 <span
                   className="w-2.5 h-2.5 rounded-md shrink-0"
                   style={{ backgroundColor: slice.color }}
                 />
                 <span className="truncate">{slice.label}</span>
               </span>
-              <span className="font-mono font-medium text-[#28221B] tabular-nums ml-2">
+              <span className="font-mono font-medium text-ink tabular-nums ml-2">
                 {slice.count} ({slice.percent}%)
               </span>
             </div>
