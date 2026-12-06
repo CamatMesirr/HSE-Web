@@ -1,6 +1,6 @@
 import React from 'react';
-import { Camera, CheckCircle2, Clock } from 'lucide-react';
-import { shortZoneNames } from '../data/initialData';
+import { Camera, CheckCircle2, Clock, Trash2 } from 'lucide-react';
+import { formatDateId, shortZoneNames } from '../data/initialData';
 import type { CapaFilter, CapaItem, ZoneKey } from '../types/hse';
 
 interface CapaTableProps {
@@ -12,6 +12,7 @@ interface CapaTableProps {
   onToggleStatus: (id: string) => void;
   onOpenLightbox: (id: string) => void;
   onOpenReportModal: () => void;
+  onDelete?: (id: string) => void;
 }
 
 export const CapaTable: React.FC<CapaTableProps> = ({
@@ -23,6 +24,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
   onToggleStatus,
   onOpenLightbox,
   onOpenReportModal,
+  onDelete,
 }) => {
   const filtered = items.filter((item) => {
     const matchZone = currentZone === 'ALL' || item.zone === currentZone;
@@ -108,7 +110,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                         {item.id}
                       </div>
                       <div className="text-[11px] text-[#6E665C] mt-0.5 tabular-nums">
-                        {item.date}
+                        {formatDateId(item.date)}
                       </div>
                     </td>
 
@@ -183,6 +185,24 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                     </td>
 
                     <td className="py-4 pl-3 pr-6 whitespace-nowrap text-right align-top">
+                      {!isReadOnly && onDelete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Hapus temuan ${item.id}? Tindakan ini tidak bisa dibatalkan.`
+                              )
+                            ) {
+                              onDelete(item.id);
+                            }
+                          }}
+                          className="text-xs text-[#9E2B1E] hover:bg-[#F7E4D9] px-2.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap mr-1"
+                          aria-label={`Hapus temuan ${item.id}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 inline-block" />
+                        </button>
+                      )}
                       {isReadOnly ? (
                         <button
                           type="button"
