@@ -44,6 +44,58 @@
   --dur-short: 250ms;
 }
 
+/* Bklit charts: token warna di :root (di bawah), dipetakan ke utilitas Tailwind
+ * lewat @theme inline agar kelas text-chart-label / bg-chart-tooltip-background
+ * yang dipakai komponen Bklit ter-resolve. Nilai = token Signal Ledger. */
+@theme inline {
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+}
+
+:root {
+  --chart-1: #1d4ed8;
+  --chart-2: #7a5200;
+  --chart-3: #5a625c;
+  --chart-4: #b3261e;
+  --chart-5: #2e7d32;
+  --chart-positive: #2e7d32;
+  --chart-negative: #b3261e;
+  --chart-background: #ffffff;
+  --chart-foreground: #1b1f1c;
+  --chart-foreground-muted: #5a625c;
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: #1d4ed8;
+  --chart-grid: #e3e6df;
+  --chart-brush-border: var(--chart-grid);
+  --chart-tooltip-background: #1b1f1c;
+  --chart-tooltip-foreground: #ffffff;
+  --chart-tooltip-muted: #d9ddd6;
+  --chart-marker-background: #ffffff;
+  --chart-marker-border: #d9ddd6;
+  --chart-marker-foreground: #1b1f1c;
+  --chart-label: #5a625c;
+  --chart-scale-01: #e9ebe7;
+  --chart-scale-02: color-mix(in oklab, var(--chart-1) 8%, var(--chart-scale-mix));
+  --chart-scale-03: color-mix(in oklab, var(--chart-1) 16%, var(--chart-scale-mix));
+  --chart-scale-04: color-mix(in oklab, var(--chart-1) 32%, var(--chart-scale-mix));
+  --chart-scale-05: color-mix(in oklab, var(--chart-1) 48%, var(--chart-scale-mix));
+  --chart-scale-mix: #ffffff;
+  --chart-scale-pattern-color: #ffffff;
+  --chart-indicator-color: #1b1f1c;
+  --chart-indicator-secondary-color: #e9ebe7;
+  --chart-marker-badge-background: #1b1f1c;
+  --chart-marker-badge-foreground: #d9ddd6;
+  --chart-segment-background: rgba(27, 31, 28, 0.06);
+  --chart-segment-line: rgba(27, 31, 28, 0.25);
+  --foreground: #1b1f1c;
+  --muted-foreground: #5a625c;
+  --radius-xl: 0.75rem;
+  --shimmering-color: #1d4ed8;
+}
+
 html,
 body {
   overflow-x: clip;
