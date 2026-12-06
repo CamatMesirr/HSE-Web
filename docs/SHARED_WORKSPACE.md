@@ -41,50 +41,75 @@ employees di mode tamu, dan rules tetap menolak baca publik
 Data karyawan (NIK, KK, NPWP, foto KTP/KK, alamat, telepon) hanya
 terlihat oleh akun HSE yang login.
 
-## Data lama metamuse1 — migrasi wajib
+## Data lama metamuse1 — migrasi otomatis (wajib, sebelum merge)
 
 **Data lama TIDAK otomatis pindah.** Kode baru membaca
 `users/project-dmt/...`, sedangkan data metamuse1 masih ada di
 `users/<uid-metamuse1>/...`. Sampai migrasi dijalankan, tampilan bersama
 akan kosong.
 
-UID metamuse1 **tidak ditulis di kode** (tidak bisa diketahui dari kode
-saja). Cara mendapatkannya: Firebase Console > Authentication > Users >
-metamuse1 > "User UID".
+Migrasi kini **otomatis dan tidak butuh UID**: workflow
+`.github/workflows/migrate-to-shared-workspace.yml` (manual trigger,
+`workflow_dispatch`) menjalankan `scripts/migrate-to-shared-workspace.mjs`
+dengan Firebase Admin. Skrip mencari akun sumber lewat **email**
+(`metamuse1@gmail.com` secara default, fallback
+`metamuse1@hse-dmt.local`) memakai Admin `listUsers` — UID ditemukan
+sendiri, tidak perlu dicari di Firebase Console. `--source-uid` hanya
+tersedia sebagai override manual. Service account diambil dari secret
+repo yang sudah ada (`FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017`).
 
-Jalankan migrasi **sebelum merge** (Admin SDK melewati rules, jadi bisa
-dijalankan kapan saja, bahkan sebelum rules baru di-deploy):
+Cara menjalankan (otomatis, yang disarankan):
 
-```bash
-npm install firebase-admin   # di folder scratch, BUKAN di root repo
-node scripts/migrate-to-shared-workspace.mjs \
-  --service-account /path/to/service-account.json \
-  --source-uid <UID-metamuse1> \
-  --database ai-studio-hsefieldlogk3por-bb0637e5-2ecf-4852-aa8a-62b4ea84842a
-# cek hitungan, lalu ulangi dengan --apply
-```
+1. GitHub > repo HSE-Web > tab **Actions** > **Migrate to Shared
+   Workspace** > **Run workflow** > pilih branch **`shared-workspace`**,
+   `apply: false` (dry run), `source_email: metamuse1@gmail.com` >
+   **Run workflow**.
+2. Cek log: hitungan per koleksi harus cocok dengan workspace sumber
+   (k3docs sumber = 34). Dry run **tidak menulis apa-apa**.
+3. Jalankan lagi dengan `apply: true`. Skrip menyalin, lalu memverifikasi
+   `copied + already-there == source` per koleksi; kalau tidak cocok,
+   job gagal dan harus dicek sebelum lanjut.
 
-Skrip ini hanya **menyalin** (copy): dokumen sumber tidak dihapus/diubah,
+Menjalankan workflow ini **dua kali aman** (idempotent): dokumen yang
+sudah ada di target dilewati, kecuali `--overwrite` di mode manual.
+Skrip hanya **menyalin** (copy): dokumen sumber tidak dihapus/diubah,
 ID dokumen dan `createdAt`/`updatedAt` dipertahankan, `ownerId` diubah
-menjadi `project-dmt`. Menjalankannya ulang aman (dokumen yang sudah ada
-di target dilewati, kecuali `--overwrite`).
+menjadi `project-dmt`.
+
+Mode manual (hanya kalau Actions tidak bisa dipakai): di laptop, dengan
+service-account JSON sendiri — lihat header skrip
+`scripts/migrate-to-shared-workspace.mjs`. Admin SDK melewati rules,
+jadi migrasi bisa dijalankan kapan saja, bahkan sebelum rules baru
+di-deploy.
 
 Hitungan yang diharapkan setelah migrasi (dari upload 7 Des 2026):
 `users/project-dmt/k3docs` = **34 dokumen (22 Template + 12 Arsip)**,
 plus CAPA/APAR/karyawan/man-hours dari workspace metamuse1.
 
-## Urutan peluncuran
+## Urutan peluncuran (otomatis)
 
-1. Jalankan migrasi (dry-run, lalu `--apply`) dan verifikasi hitungan di
-   Firebase Console > Firestore.
-2. Merge branch `shared-workspace` ke `main` (PR, review dulu — jangan
-   merge langsung tanpa cek preview).
-3. Deploy rules dari laptop pemilik:
-   `firebase deploy --only firestore:rules --project metatrader5-513017`
-   Tanpa langkah ini, baca/tulis bersama dan baca tamu akan ditolak
-   aturan lama.
+1. **Migrasi — workflow manual, branch `shared-workspace`.** Actions >
+   **Migrate to Shared Workspace** > Run workflow (branch
+   `shared-workspace`, `apply: false` dulu, lalu `apply: true`).
+   Verifikasi hitungan di log: `users/project-dmt/k3docs` harus **34**
+   setelah apply. Jangan lanjut kalau hitungan tidak cocok.
+2. **Merge** branch `shared-workspace` ke `main` (buka PR, review
+   preview deploy dulu). Merge memicu deploy hosting secara otomatis
+   (workflow `Deploy to Firebase Hosting on merge` yang sudah ada).
+3. **Deploy rules — otomatis.** Workflow baru
+   `.github/workflows/firebase-firestore-rules.yml` jalan otomatis saat
+   push ke `main` yang menyentuh `firestore.rules` / `firebase.json`,
+   memakai secret `FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017` dan
+   `firebase deploy --only firestore:rules --project
+   metatrader5-513017`. Tidak perlu lagi deploy manual dari laptop.
+   Perhatian: workflow ini men-deploy ke database bernama
+   `ai-studio-hsefieldlogk3por-bb0637e5-2ecf-4852-aa8a-62b4ea84842a`
+   yang sudah tertulis di `firebase.json` — bukan database `(default)`.
 4. Verifikasi di live https://hse-dashboard.web.app/ (lihat checklist
-   di bawah).
+   di bawah). Kalau merge dilakukan **sebelum** migrasi, tampilan
+   bersama akan kosong sampai migrasi dijalankan — migrasi bisa
+   dijalankan belakangan (workflow yang sama, sekarang ada di `main`),
+   karena Admin SDK melewati rules dan skrip bersifat idempotent.
 
 ## Checklist verifikasi live
 
@@ -117,3 +142,14 @@ plus CAPA/APAR/karyawan/man-hours dari workspace metamuse1.
   Karena itu migrasi harus dijalankan dulu (langkah 1 di atas).
 - **Aturan lama di live:** sampai rules baru di-deploy, aplikasi baru
   akan gagal baca/tulis (izin ditolak) dan tamu tetap tampil kosong.
+- **Otomatisasi memakai secret service account di CI.** Workflow
+  migrasi dan deploy rules memakai secret
+  `FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017`. Siapa pun yang bisa
+  memicu workflow / push ke `main` secara efektif bisa menjalankan
+  migrasi dan deploy rules — jaga akses tulis repo. File service
+  account hanya ditulis ke `$HOME` di runner dan dihapus di akhir job
+  (`if: always()`); nilainya tidak pernah dicetak ke log.
+- **Migrasi menyalin data karyawan (PII) ke workspace bersama.**
+  Itu disengaja — akun HSE lain memang harus melihat dossier karyawan
+  — tapi workspace bersama tetap hanya boleh dibaca akun login, bukan
+  tamu (rules + tidak ada subscribe employees di mode tamu).
