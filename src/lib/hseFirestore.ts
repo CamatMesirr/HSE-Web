@@ -201,14 +201,6 @@ function buildAparPayload(ownerId: string, apar: AparRecord, includeCreatedAt: b
   return includeCreatedAt ? { ...base, createdAt: serverTimestamp() } : base;
 }
 
-function sanitizeK3DocControls(controls?: string[]): string[] {
-  if (!Array.isArray(controls)) return [];
-  return controls
-    .map((item) => clamp(item, 200))
-    .filter(Boolean)
-    .slice(0, BLUEPRINT_LIMITS.MAX_K3DOC_CONTROLS);
-}
-
 function buildK3DocumentPayload(
   ownerId: string,
   docItem: K3DocumentRecord,
@@ -231,24 +223,17 @@ function buildK3DocumentPayload(
     docItem.zone === 'EARTHWORK' || docItem.zone === 'BRIDGE' || docItem.zone === 'PLANT'
       ? docItem.zone
       : 'ALL';
-  const safeStatus: K3DocumentRecord['status'] =
-    docItem.status === 'REVIEW' || docItem.status === 'EXPIRED' ? docItem.status : 'ACTIVE';
 
+  // Model baru yang simpel: jenis (template/arsip), kategori, judul,
+  // deskripsi singkat, dan berkas. Field lama tidak lagi ditulis dokumen baru.
   const base = {
     ownerId,
     docNumber: safeDocNumber,
+    kind: docItem.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE',
     category: safeCategory,
     title: clamp(docItem.title, 160) || 'Dokumen K3 PT. DMT',
     zone: safeZone,
-    workLocation: clamp(docItem.workLocation, 140),
-    revision: clamp(docItem.revision, 20) || 'Rev. 00',
-    issueDate: clamp(docItem.issueDate, 20) || '2026-11-01',
-    validUntil: clamp(docItem.validUntil, 20),
-    preparedBy: clamp(docItem.preparedBy, 120) || 'Tim HSE PT. DMT',
-    approvedBy: clamp(docItem.approvedBy, 120),
-    status: safeStatus,
-    summary: clamp(docItem.summary, 600),
-    keyControls: sanitizeK3DocControls(docItem.keyControls),
+    description: clamp(docItem.description || docItem.summary || '', 600),
     fileName: clamp(docItem.fileName, 140),
     fileData: clamp(docItem.fileData, BLUEPRINT_LIMITS.MAX_K3DOC_FILE_DATA_CHARS),
     updatedAt: serverTimestamp(),
@@ -525,11 +510,17 @@ export function subscribeToWorkspaceData(
           createdMs,
           doc: {
             docNumber: String(data.docNumber || d.id),
+            // Dokumen lama tanpa kind diperlakukan sebagai arsip.
+            kind: (data.kind === 'TEMPLATE' ? 'TEMPLATE' : 'ARCHIVE') as K3DocumentRecord['kind'],
             category: (data.category || 'JSA') as K3DocumentRecord['category'],
             title: String(data.title || ''),
             zone: (data.zone || 'ALL') as K3DocumentRecord['zone'],
+            // Deskripsi dokumen lama diambil dari ringkasan (summary) yang dulu diisi.
+            description: String(data.description || data.summary || ''),
+            fileName: String(data.fileName || ''),
+            fileData: String(data.fileData || ''),
             workLocation: String(data.workLocation || ''),
-            revision: String(data.revision || 'Rev. 00'),
+            revision: String(data.revision || ''),
             issueDate: String(data.issueDate || ''),
             validUntil: String(data.validUntil || ''),
             preparedBy: String(data.preparedBy || ''),
@@ -539,14 +530,12 @@ export function subscribeToWorkspaceData(
             keyControls: Array.isArray(data.keyControls)
               ? data.keyControls.map((c) => String(c))
               : [],
-            fileName: String(data.fileName || ''),
-            fileData: String(data.fileData || ''),
           } satisfies K3DocumentRecord,
         };
       });
       rows.sort((a, b) => {
         if (b.createdMs !== a.createdMs) return b.createdMs - a.createdMs;
-        return b.doc.issueDate.localeCompare(a.doc.issueDate) || a.doc.docNumber.localeCompare(b.doc.docNumber);
+        return (b.doc.issueDate || '').localeCompare(a.doc.issueDate || '') || a.doc.docNumber.localeCompare(b.doc.docNumber);
       });
       callbacks.onK3DocsChange(rows.map((r) => r.doc));
     },
@@ -721,31 +710,47 @@ export async function createK3DocumentInFirestore(
   }
 }
 
-export async function updateK3DocumentStatusInFirestore(
+/**
+ * Ubah isi dokumen K3: jenis (template/arsip), kategori, judul, deskripsi
+ * singkat, dan/atau berkas. Id dokumen (docNumber) tidak berubah.
+ */
+export async function updateK3DocumentInFirestore(
   uid: string,
   docNumber: string,
   updates: {
-    status: K3DocumentRecord['status'];
-    approvedBy?: string;
-    validUntil?: string;
-    revision?: string;
+    kind?: K3DocumentRecord['kind'];
+    category?: K3DocumentRecord['category'];
+    title?: string;
+    description?: string;
+    fileName?: string;
+    fileData?: string;
   }
 ): Promise<void> {
   const safeDocNumber = sanitizeDocId(docNumber, 'K3-DMT', BLUEPRINT_LIMITS.MAX_K3DOC_NUMBER);
   const docPath = `users/${uid}/k3docs/${safeDocNumber}`;
 
-  const payload: Record<string, unknown> = {
-    status: updates.status,
-    updatedAt: serverTimestamp(),
-  };
-  if (typeof updates.approvedBy === 'string') {
-    payload.approvedBy = clamp(updates.approvedBy, 120);
+  const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (updates.kind === 'TEMPLATE' || updates.kind === 'ARCHIVE') {
+    payload.kind = updates.kind;
   }
-  if (typeof updates.validUntil === 'string') {
-    payload.validUntil = clamp(updates.validUntil, 20);
+  if (typeof updates.category === 'string') {
+    payload.category = ['JSA', 'PTW', 'CHECKLIST', 'HIRADC', 'SOP', 'TBM'].includes(
+      updates.category
+    )
+      ? updates.category
+      : 'JSA';
   }
-  if (typeof updates.revision === 'string') {
-    payload.revision = clamp(updates.revision, 20);
+  if (typeof updates.title === 'string') {
+    payload.title = clamp(updates.title, 160) || 'Dokumen K3 PT. DMT';
+  }
+  if (typeof updates.description === 'string') {
+    payload.description = clamp(updates.description, 600);
+  }
+  if (typeof updates.fileName === 'string') {
+    payload.fileName = clamp(updates.fileName, 140);
+  }
+  if (typeof updates.fileData === 'string') {
+    payload.fileData = clamp(updates.fileData, BLUEPRINT_LIMITS.MAX_K3DOC_FILE_DATA_CHARS);
   }
 
   try {
