@@ -8,6 +8,7 @@ import {
   readK3AttachmentFile,
 } from '../data/initialData';
 import type { K3DocCategory, K3DocKind, K3DocumentRecord, ZoneKey } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface K3DocumentFormModalProps {
   isOpen: boolean;
@@ -106,7 +107,6 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
     setSubmitting(false);
   }, [isOpen, defaultKind, editingDoc]);
 
-  if (!isOpen) return null;
 
   const copy = KIND_COPY[kind];
 
@@ -194,17 +194,14 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-ink/45 flex items-center justify-center p-4 overflow-y-auto"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="k3doc-form-title"
+    <ModalTransition
+      isOpen={isOpen}
+      overlayClassName="fixed inset-0 z-50 bg-ink/45 flex items-center justify-center p-4 overflow-y-auto"
+      panelClassName="bg-paper-2 rounded-xl border border-rule shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
+      labelledBy="k3doc-form-title"
+      onOverlayClick={onClose}
+      onPanelClick={(e) => e.stopPropagation()}
     >
-      <div
-        className="bg-paper-2 rounded-xl border border-rule shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
@@ -424,14 +421,13 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
             <button
               type="submit"
               disabled={submitting || uploadingFile}
-              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-5 py-2 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-5 py-2 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-60 active:scale-[0.98]"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{submitting ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Simpan Dokumen'}</span>
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
