@@ -1,51 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarClock,
-  CheckCircle2,
-  Clock,
   Download,
   Eye,
   FileText,
   Loader2,
-  MapPin,
   Paperclip,
+  Pencil,
   RefreshCw,
-  ShieldAlert,
   Trash2,
   Upload,
-  UserCheck,
   X,
 } from 'lucide-react';
 import {
-  addDaysIso,
-  computeK3DocValidity,
   dataUrlToBlobUrl,
   formatBase64DataUrlSize,
-  formatShortIdDate,
   getK3AttachmentMeta,
-  getTodayIsoDate,
   isSafeK3AttachmentDataUrl,
   K3_ATTACHMENT_ACCEPT,
   K3_DOC_CATEGORY_META,
   readK3AttachmentFile,
-  shortZoneNames,
 } from '../data/initialData';
 import type { K3DocumentRecord } from '../types/hse';
 
 interface K3DocumentDetailModalProps {
   documentItem: K3DocumentRecord | null;
-  approverName: string;
   isReadOnly?: boolean;
   onClose: () => void;
-  onUpdateStatus: (
-    docNumber: string,
-    updates: {
-      status: K3DocumentRecord['status'];
-      approvedBy?: string;
-      validUntil?: string;
-    },
-    successMessage: string
-  ) => Promise<void> | void;
+  onEdit: (doc: K3DocumentRecord) => void;
   onUploadAttachment: (
     docNumber: string,
     fileName: string,
@@ -57,10 +38,9 @@ interface K3DocumentDetailModalProps {
 
 export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
   documentItem,
-  approverName,
   isReadOnly = false,
   onClose,
-  onUpdateStatus,
+  onEdit,
   onUploadAttachment,
   onDelete,
   onNotify,
@@ -101,20 +81,13 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
   if (!documentItem) return null;
 
   const catMeta = K3_DOC_CATEGORY_META[documentItem.category];
-  const validity = computeK3DocValidity(documentItem);
+  const isTemplate = documentItem.kind === 'TEMPLATE';
   const attachmentMeta = hasSafeAttachment
     ? getK3AttachmentMeta(documentItem.fileName, documentItem.fileData)
     : null;
   const attachmentSize = hasSafeAttachment ? formatBase64DataUrlSize(documentItem.fileData) : '';
   const isImageAttachment = attachmentMeta?.kind === 'image';
   const isPdfAttachment = attachmentMeta?.kind === 'pdf';
-
-  const statusTone =
-    validity.effectiveStatus === 'EXPIRED'
-      ? 'text-danger'
-      : validity.effectiveStatus === 'REVIEW' || validity.isExpiringSoon
-        ? 'text-warn'
-        : 'text-green';
 
   const processFileUpload = async (file: File) => {
     if (isReadOnly || uploadingFile || busy) return;
@@ -156,62 +129,6 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
     }
   };
 
-  const handleApproveAndActivate = async () => {
-    if (isReadOnly || busy) return;
-    setBusy(true);
-    try {
-      const nextValidUntil =
-        validity.daysRemaining !== null && validity.daysRemaining < 0
-          ? addDaysIso(getTodayIsoDate(), documentItem.category === 'PTW' ? 7 : 30)
-          : documentItem.validUntil;
-      await onUpdateStatus(
-        documentItem.docNumber,
-        {
-          status: 'ACTIVE',
-          approvedBy: approverName || documentItem.approvedBy || 'Admin HSE PT. DMT',
-          validUntil: nextValidUntil,
-        },
-        `Dokumen ${documentItem.docNumber} telah disahkan dan berstatus Aktif.`
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleExtendValidity = async () => {
-    if (isReadOnly || busy) return;
-    setBusy(true);
-    try {
-      const days = documentItem.category === 'PTW' ? 7 : 30;
-      const nextValidUntil = addDaysIso(getTodayIsoDate(), days);
-      await onUpdateStatus(
-        documentItem.docNumber,
-        {
-          status: 'ACTIVE',
-          validUntil: nextValidUntil,
-          approvedBy: approverName || documentItem.approvedBy || 'Admin HSE PT. DMT',
-        },
-        `Masa berlaku ${documentItem.docNumber} diperpanjang +${days} hari hingga ${formatShortIdDate(nextValidUntil)}.`
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleMarkReview = async () => {
-    if (isReadOnly || busy) return;
-    setBusy(true);
-    try {
-      await onUpdateStatus(
-        documentItem.docNumber,
-        { status: 'REVIEW' },
-        `Dokumen ${documentItem.docNumber} ditandai Perlu Review.`
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleConfirmDelete = async () => {
     if (isReadOnly || busy) return;
     setBusy(true);
@@ -221,42 +138,6 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
     } finally {
       setBusy(false);
     }
-  };
-
-  const handleDownloadSummaryText = () => {
-    const lines = [
-      `DOKUMEN K3 — PT. DAYA MULIA TURANGGA (PT. DMT)`,
-      `====================================================`,
-      `Nomor Dokumen : ${documentItem.docNumber} (${documentItem.revision || 'Rev. 00'})`,
-      `Kategori      : ${catMeta.label}`,
-      `Judul         : ${documentItem.title}`,
-      `Status        : ${validity.statusLabel} (${validity.validityLabel})`,
-      `Zona Proyek   : ${shortZoneNames[documentItem.zone]}`,
-      `Lokasi Kerja  : ${documentItem.workLocation || '-'}`,
-      `Tanggal Terbit: ${formatShortIdDate(documentItem.issueDate)}`,
-      `Berlaku s/d   : ${documentItem.validUntil ? formatShortIdDate(documentItem.validUntil) : 'Berlaku Tetap'}`,
-      `Disusun Oleh  : ${documentItem.preparedBy || '-'}`,
-      `Disahkan Oleh : ${documentItem.approvedBy || '-'}`,
-      `Lampiran File : ${documentItem.fileName || 'Belum ada file'}`,
-      ``,
-      `RINGKASAN LINGKUP & BAHAYA:`,
-      documentItem.summary || '-',
-      ``,
-      `POIN PENGENDALIAN BAHAYA / CHECKLIST K3:`,
-      ...(documentItem.keyControls.length > 0
-        ? documentItem.keyControls.map((ctrl, idx) => `${idx + 1}. ${ctrl}`)
-        : ['-']),
-    ];
-
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${documentItem.docNumber}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -274,23 +155,13 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
         {/* Top Bar */}
         <div className="px-6 py-5 border-b border-paper-3 flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-              <span className="font-mono font-semibold text-accent-deep tabular-nums">
-                {documentItem.docNumber}
-              </span>
-              <span className="text-rule" aria-hidden="true">
-                —
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-2 py-0.5 rounded-md bg-accent-soft text-accent-deep font-semibold">
+                {isTemplate ? 'Template Dokumen' : 'Arsip Dokumen'}
               </span>
               <span className="font-medium text-ink-2">{catMeta.label}</span>
-              <span className="text-rule" aria-hidden="true">
-                —
-              </span>
-              <span className="text-muted">{documentItem.revision || 'Rev. 00'}</span>
             </div>
-            <h3
-              id="k3doc-detail-title"
-              className="text-lg font-semibold text-ink leading-snug"
-            >
+            <h3 id="k3doc-detail-title" className="text-lg font-semibold text-ink leading-snug">
               {documentItem.title}
             </h3>
           </div>
@@ -304,96 +175,26 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Scrollable Document Sheet */}
+        {/* Scrollable Content */}
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
-          {/* Status & Validity Strip */}
-          <div className="bg-paper rounded-xl border border-rule p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div className="space-y-1">
-              <span className="text-xs text-muted">Status Dokumen</span>
-              <div className={`flex items-center gap-1.5 font-semibold ${statusTone}`}>
-                {validity.effectiveStatus === 'EXPIRED' ? (
-                  <ShieldAlert className="w-4 h-4 shrink-0" />
-                ) : validity.effectiveStatus === 'REVIEW' || validity.isExpiringSoon ? (
-                  <Clock className="w-4 h-4 shrink-0" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                )}
-                <span>{validity.statusLabel}</span>
-              </div>
-              <p className="text-xs text-muted tabular-nums">{validity.validityLabel}</p>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-xs text-muted">Tanggal &amp; Masa Berlaku</span>
-              <p className="font-medium text-ink tabular-nums">
-                Terbit: {formatShortIdDate(documentItem.issueDate)}
-              </p>
-              <p className="text-xs text-muted tabular-nums">
-                Berlaku s/d:{' '}
-                {documentItem.validUntil
-                  ? formatShortIdDate(documentItem.validUntil)
-                  : 'Selama Proyek'}
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-xs text-muted">Lokasi &amp; Penanggung Jawab</span>
-              <p className="font-medium text-ink flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-muted shrink-0" />
-                <span className="truncate">
-                  {documentItem.workLocation || shortZoneNames[documentItem.zone]}
-                </span>
-              </p>
-              <p className="text-xs text-muted flex items-center gap-1">
-                <UserCheck className="w-3.5 h-3.5 text-muted shrink-0" />
-                <span className="truncate">{documentItem.approvedBy || 'Belum disahkan'}</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Summary */}
+          {/* Deskripsi singkat */}
           <div className="space-y-1.5">
             <h4 className="text-xs font-semibold text-ink">
-              Ringkasan Lingkup Pekerjaan &amp; Potensi Bahaya
+              {isTemplate
+                ? 'Deskripsi singkat'
+                : 'Deskripsi singkat — untuk apa dan pekerjaan apa'}
             </h4>
             <p className="text-xs text-ink-2 leading-relaxed">
-              {documentItem.summary || 'Tidak ada ringkasan tambahan yang dicatat.'}
-            </p>
-            <p className="text-xs text-muted pt-1">
-              Zona: {shortZoneNames[documentItem.zone]} — Disusun oleh: {documentItem.preparedBy}
+              {documentItem.description || 'Tidak ada deskripsi yang dicatat.'}
             </p>
           </div>
 
-          {/* Key Controls / Checklist Items */}
-          <div className="space-y-2.5 pt-4 border-t border-paper-3">
-            <h4 className="text-xs font-semibold text-ink">
-              Poin Pengendalian Bahaya / Item Checklist ({documentItem.keyControls.length})
-            </h4>
-            {documentItem.keyControls.length === 0 ? (
-              <p className="text-xs text-muted">Belum ada poin pengendalian yang dicatat.</p>
-            ) : (
-              <ol className="space-y-2">
-                {documentItem.keyControls.map((control, idx) => (
-                  <li
-                    key={`${documentItem.docNumber}-ctrl-${idx}`}
-                    className="flex items-start gap-3 text-xs text-ink leading-relaxed"
-                  >
-                    <span className="w-5 h-5 rounded-md bg-accent-soft text-accent-deep font-mono text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                      {idx + 1}
-                    </span>
-                    <span className="flex-1">{control}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-
-          {/* File Attachment Upload, Preview & Download Section */}
+          {/* File Attachment Preview & Download */}
           <div className="space-y-3 pt-4 border-t border-paper-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
                 <Paperclip className="w-3.5 h-3.5 text-accent-deep" />
-                <span>Lampiran Berkas Dokumen K3</span>
+                <span>Berkas Dokumen</span>
               </h4>
 
               {!isReadOnly && hasSafeAttachment && (
@@ -443,7 +244,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     </span>
                     <div className="min-w-0">
                       <p className="font-medium text-ink truncate">
-                        {documentItem.fileName || `${documentItem.docNumber}`}
+                        {documentItem.fileName || 'Berkas dokumen'}
                       </p>
                       <p className="text-xs text-muted tabular-nums">
                         {attachmentSize ? `${attachmentSize} — ` : ''}Tersimpan di Cloud Firestore
@@ -464,7 +265,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     )}
                     <a
                       href={pdfBlobUrl || documentItem.fileData}
-                      download={documentItem.fileName || documentItem.docNumber}
+                      download={documentItem.fileName || 'dokumen-k3'}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-medium transition whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -492,6 +293,12 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                       className="w-full h-96 border-0"
                     />
                   </div>
+                )}
+
+                {!isImageAttachment && !isPdfAttachment && (
+                  <p className="text-xs text-muted">
+                    Pratinjau tidak tersedia untuk format ini — unduh berkas untuk membukanya.
+                  </p>
                 )}
               </div>
             ) : !isReadOnly ? (
@@ -540,7 +347,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
             ) : (
               <div className="rounded-xl border border-rule bg-paper px-4 py-3 flex items-center gap-2.5 text-xs text-muted">
                 <FileText className="w-4 h-4 text-muted shrink-0" />
-                <span>Belum ada berkas lampiran pada dokumen ini.</span>
+                <span>Belum ada berkas pada dokumen ini.</span>
               </div>
             )}
           </div>
@@ -548,14 +355,19 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
 
         {/* Footer Actions */}
         <div className="px-6 py-4 border-t border-paper-3 bg-paper flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={handleDownloadSummaryText}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-paper-2 hover:bg-paper-3 border border-rule text-xs font-medium text-ink-2 transition cursor-pointer whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Unduh Ringkasan</span>
-          </button>
+          {!isReadOnly ? (
+            <button
+              type="button"
+              disabled={busy || uploadingFile}
+              onClick={() => onEdit(documentItem)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-paper-2 hover:bg-paper-3 border border-rule text-xs font-medium text-ink-2 transition cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Ubah Dokumen</span>
+            </button>
+          ) : (
+            <span />
+          )}
 
           {!isReadOnly && (
             <div className="flex flex-wrap items-center gap-2">
@@ -580,55 +392,16 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                   </button>
                 </>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={busy || uploadingFile}
-                    onClick={() => setConfirmDelete(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-danger hover:bg-danger-soft transition cursor-pointer"
-                    title="Hapus dokumen K3"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Hapus</span>
-                  </button>
-
-                  {validity.effectiveStatus === 'ACTIVE' && (
-                    <button
-                      type="button"
-                      disabled={busy || uploadingFile}
-                      onClick={handleMarkReview}
-                      className="px-3.5 py-2 rounded-md bg-paper-2 hover:bg-accent-soft-hover border border-rule text-xs font-medium text-ink-2 transition cursor-pointer whitespace-nowrap"
-                    >
-                      Tandai Review
-                    </button>
-                  )}
-
-                  {validity.effectiveStatus !== 'ACTIVE' ? (
-                    <button
-                      type="button"
-                      disabled={busy || uploadingFile}
-                      onClick={handleApproveAndActivate}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-green hover:bg-green-deep text-paper-2 text-xs font-medium transition cursor-pointer whitespace-nowrap disabled:opacity-60"
-                    >
-                      {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Sahkan &amp; Aktifkan</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busy || uploadingFile}
-                      onClick={handleExtendValidity}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-medium transition cursor-pointer whitespace-nowrap disabled:opacity-60"
-                    >
-                      {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <CalendarClock className="w-3.5 h-3.5" />
-                      <span>
-                        Perpanjang +{documentItem.category === 'PTW' ? '7' : '30'} Hari
-                      </span>
-                    </button>
-                  )}
-                </>
+                <button
+                  type="button"
+                  disabled={busy || uploadingFile}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-danger hover:bg-danger-soft transition cursor-pointer"
+                  title="Hapus dokumen K3"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus</span>
+                </button>
               )}
             </div>
           )}
