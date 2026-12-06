@@ -21,6 +21,7 @@ import {
   readK3AttachmentFile,
 } from '../data/initialData';
 import type { K3DocumentRecord } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface K3DocumentDetailModalProps {
   documentItem: K3DocumentRecord | null;
@@ -141,17 +142,14 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-ink/45 flex items-center justify-center p-4 overflow-y-auto"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="k3doc-detail-title"
+    <ModalTransition
+      isOpen={!!documentItem}
+      overlayClassName="fixed inset-0 z-50 bg-ink/45 flex items-center justify-center p-4 overflow-y-auto"
+      panelClassName="bg-paper-2 rounded-xl border border-rule shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
+      labelledBy="k3doc-detail-title"
+      onOverlayClick={onClose}
+      onPanelClick={(e) => e.stopPropagation()}
     >
-      <div
-        className="bg-paper-2 rounded-xl border border-rule shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Top Bar */}
         <div className="px-6 py-5 border-b border-paper-3 flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0 space-y-1">
@@ -406,7 +404,6 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
