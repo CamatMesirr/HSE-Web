@@ -200,6 +200,52 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidHazardCategory(c) {
+      return c is map &&
+        c.keys().hasOnly(['id', 'label', 'color']) &&
+        c.id is string && c.id.size() >= 1 && c.id.size() <= 40 && c.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        c.label is string && c.label.size() >= 1 && c.label.size() <= 80 &&
+        c.color is string && c.color.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidHazardCategoryList(categories) {
+      return categories is list &&
+        categories.size() <= 20 &&
+        (categories.size() == 0 || isValidHazardCategory(categories[0]));
+    }
+
+    function isValidSettingsRecord(data, userId, settingId) {
+      return data.keys().hasAll(['ownerId', 'id', 'categories', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'id', 'categories', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.id is string && data.id == settingId && data.id == 'hazardCategories' &&
+        isValidHazardCategoryList(data.categories) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidManHoursRecord(data, userId, recordId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'zone', 'period', 'manhours',
+          'recordable', 'lti', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'zone', 'period', 'manhours',
+          'recordable', 'lti', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.id is string && data.id == recordId &&
+        data.id.matches('^(EARTHWORK|BRIDGE|PLANT)_[0-9]{4}-[0-9]{2}$') &&
+        data.zone is string && data.zone in ['EARTHWORK', 'BRIDGE', 'PLANT'] &&
+        data.period is string && data.period.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.manhours is int && data.manhours >= 0 && data.manhours <= 100000000 &&
+        data.recordable is int && data.recordable >= 0 && data.recordable <= 10000 &&
+        data.lti is int && data.lti >= 0 && data.lti <= 10000 &&
+        data.note is string && data.note.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidWorkspaceStats(data, userId) {
       return data.keys().hasAll(['ownerId', 'zones', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['ownerId', 'zones', 'createdAt', 'updatedAt']) &&
@@ -421,6 +467,68 @@ service cloud.firestore {
           parentUserExists(userId);
 
         allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(statId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Hazard category settings (user-managed, single doc: hazardCategories)
+      match /settings/{settingId} {
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(settingId) && (isOwner(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(settingId) &&
+          isValidSettingsRecord(incoming(), userId, settingId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isOwner(userId) &&
+          parentUserExists(userId);
+
+        allow update: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(settingId) &&
+          isValidSettingsRecord(incoming(), userId, settingId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['categories', 'updatedAt']) &&
+          (isOwner(userId) || isAdmin()) &&
+          parentUserExists(userId);
+
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(settingId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Monthly Safe Man-Hours records, one doc per zone + period
+      match /manhours/{recordId} {
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(recordId) &&
+          isValidManHoursRecord(incoming(), userId, recordId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isOwner(userId) &&
+          parentUserExists(userId);
+
+        allow update: if isAuthenticatedAccount() &&
+          isValidId(userId) &&
+          isValidId(recordId) &&
+          isValidManHoursRecord(incoming(), userId, recordId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().zone == existing().zone &&
+          incoming().period == existing().period &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'manhours', 'recordable', 'lti', 'note', 'updatedAt'
+          ]) &&
+          (isOwner(userId) || isAdmin()) &&
+          parentUserExists(userId);
+
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isAdmin());
       }
 
       // APAR Fire Extinguisher Checklist & Expiry Tracking subcollection
