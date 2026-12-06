@@ -8,6 +8,7 @@ import {
   readDocumentFile,
 } from '../data/initialData';
 import type {
+import { ModalTransition } from './motion/modal-transition';
   EmployeeCertification,
   EmployeeChild,
   EmployeeRecord,
@@ -135,7 +136,6 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
     }
   }, [isOpen, nextSequenceNumber]);
 
-  if (!isOpen) return null;
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -340,16 +340,15 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
     'w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent';
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={isOpen}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-4xl w-full overflow-hidden max-h-[92vh] flex flex-col"
+      labelledBy="emp-modal-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="emp-modal-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-4xl w-full overflow-hidden max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0 bg-paper">
           <div>
@@ -1227,7 +1226,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               ) : (
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs sm:text-sm font-medium bg-green hover:bg-green-deep text-paper-2 rounded-md transition cursor-pointer"
+                  className="px-5 py-2 text-xs sm:text-sm font-medium bg-green hover:bg-green-deep text-paper-2 rounded-md transition cursor-pointer active:scale-[0.98]"
                 >
                   Simpan Data Karyawan
                 </button>
@@ -1235,7 +1234,6 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
