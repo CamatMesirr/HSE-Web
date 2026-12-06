@@ -41,6 +41,10 @@ import { EmployeeDetailModal } from './components/EmployeeDetailModal';
 import { EmployeeFormModal } from './components/EmployeeFormModal';
 import { EmployeeTable } from './components/EmployeeTable';
 import { HomeDashboard } from './components/HomeDashboard';
+import { AnimatePresence, motion } from 'motion/react';
+import { AnimatedGroup } from './components/motion/animated-group';
+import { CountUp } from './components/motion/count-up';
+import { AreaSparkline, BarSparkline } from './components/charts/sparkline';
 import { K3DocumentDetailModal } from './components/K3DocumentDetailModal';
 import { K3DocumentFormModal } from './components/K3DocumentFormModal';
 import { K3DocumentsSection } from './components/K3DocumentsSection';
@@ -470,6 +474,44 @@ export default function App() {
       currentPeriod,
       currentYear,
     ]
+  );
+
+  // Deret bulanan tahun aktif dari catatan man-hours nyata (zona aktif),
+  // hanya bulan yang ada catatannya — bulan tanpa catatan tidak diisi nol.
+  // Untuk sparkline kartu KPI Safe Man-Hours & TRIR.
+  const monthlyManhoursSeries = useMemo(() => {
+    const byMonth = new Map<string, { manhours: number; recordable: number }>();
+    for (const r of manHoursRecords) {
+      if (currentZone !== 'ALL' && r.zone !== currentZone) continue;
+      if (!r.period.startsWith(`${currentYear}-`)) continue;
+      const acc = byMonth.get(r.period) ?? { manhours: 0, recordable: 0 };
+      acc.manhours += r.manhours;
+      acc.recordable += r.recordable;
+      byMonth.set(r.period, acc);
+    }
+    return [...byMonth.entries()].sort().map(([period, v]) => ({
+      period,
+      manhours: v.manhours,
+      trir: v.manhours > 0 ? (v.recordable * 200000) / v.manhours : null,
+    }));
+  }, [manHoursRecords, currentZone, currentYear]);
+
+  const trirSeries = useMemo(
+    () => monthlyManhoursSeries.filter((d) => d.trir !== null),
+    [monthlyManhoursSeries],
+  );
+
+  const findingsSeries = useMemo(
+    () =>
+      realStats.trend.labels.map((label, i) => ({
+        label,
+        value:
+          (realStats.trend.uc[i] ?? 0) +
+          (realStats.trend.ua[i] ?? 0) +
+          (realStats.trend.nm[i] ?? 0) +
+          (realStats.trend.kk[i] ?? 0),
+      })),
+    [realStats.trend],
   );
 
   const hazardUsageCounts = useMemo(() => {
@@ -987,12 +1029,18 @@ export default function App() {
       ) : (
         <div className="min-h-screen flex bg-paper">
           {/* Mobile Sidebar Backdrop */}
-          {mobileSidebarOpen && (
-            <div
-              onClick={() => setMobileSidebarOpen(false)}
-              className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
-            />
-          )}
+          <AnimatePresence>
+            {mobileSidebarOpen && (
+              <motion.div
+                onClick={() => setMobileSidebarOpen(false)}
+                className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15, ease: 'easeOut' }}
+              />
+            )}
+          </AnimatePresence>
 
           {/* Google Workspace-Style Navigation Drawer */}
           <aside
@@ -1322,7 +1370,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleExitGuestMode}
-                        className="inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-1.5 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white px-4 py-1.5 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap active:scale-[0.98]"
                       >
                         <LogIn className="w-3.5 h-3.5" />
                         <span>Masuk Akun</span>
@@ -1412,6 +1460,9 @@ export default function App() {
                         visible={showHome}
                         isReadOnly={isReadOnly}
                         onManageHazards={() => setHazardManagerOpen(true)}
+                        period={currentPeriod}
+                        periodMode={periodMode}
+                        year={currentYear}
                       />
                     }
                     onNavigate={handleSelectModule}
@@ -1426,18 +1477,27 @@ export default function App() {
                     onOpenEmployeeModal={() => !isReadOnly && setEmployeeFormOpen(true)}
                     onOpenManHours={() => !isReadOnly && setManHoursOpen(true)}
                     onOpenCapaLightbox={(id) => setLightboxItemId(id)}
+                    manhoursSeries={monthlyManhoursSeries}
                   />
                 </>
               )}
 
               {/* 1. Four Google Material 3 KPI Cards (KPI & Grafik Tab) */}
               {showOverview && (
-                <section
-                  aria-label="Metrik Utama K3 Proyek Jalan Tol"
-                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
-                >
+                <section aria-label="Metrik Utama K3 Proyek Jalan Tol">
+                  <AnimatedGroup
+                    preset="fade"
+                    variants={{
+                      container: { visible: { transition: { staggerChildren: 0.05 } } },
+                      item: {
+                        hidden: { opacity: 0 },
+                        visible: { opacity: 1, transition: { duration: 0.25, ease: 'easeOut' } },
+                      },
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
+                  >
                   {/* KPI 1: Safe Man-Hours */}
-                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">
                         Safe Man-Hours Proyek
@@ -1467,11 +1527,23 @@ export default function App() {
                       ) : (
                         <>
                           <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
-                            {realStats.manhours.manhours.toLocaleString('id-ID')}
+                            <CountUp value={realStats.manhours.manhours} />
                           </div>
                           <p className="text-xs text-muted mt-1">
                             Jam kerja selamat staf &amp; pekerja lapangan
                           </p>
+                          {monthlyManhoursSeries.length >= 2 && (
+                            <AreaSparkline
+                              data={monthlyManhoursSeries}
+                              dataKey="manhours"
+                              height={32}
+                              color="#1D4ED8"
+                              fill="gradient"
+                              animationDuration={250}
+                              aria-label="Tren Safe Man-Hours bulanan tahun ini"
+                              className="mt-3"
+                            />
+                          )}
                         </>
                       )}
                     </div>
@@ -1486,7 +1558,7 @@ export default function App() {
                   </div>
 
                   {/* KPI 2: TRIR & LTIFR */}
-                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">TRIR &amp; LTIFR</span>
                       <ShieldCheck className="w-4 h-4 text-green shrink-0" />
@@ -1505,7 +1577,7 @@ export default function App() {
                         <>
                           <div className="flex items-baseline gap-2">
                             <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
-                              {realStats.manhours.trir.toFixed(2)}
+                              <CountUp value={realStats.manhours.trir} decimals={2} />
                             </span>
                             <span className="text-rule">/</span>
                             <span className="text-xl font-medium text-muted tabular-nums">
@@ -1517,6 +1589,18 @@ export default function App() {
                           <p className="text-xs text-muted mt-1 tabular-nums">
                             {realStats.manhours.recordable} kecelakaan recordable tercatat
                           </p>
+                          {trirSeries.length >= 2 && (
+                            <AreaSparkline
+                              data={trirSeries}
+                              dataKey="trir"
+                              height={32}
+                              color="#1D4ED8"
+                              fill="gradient"
+                              animationDuration={250}
+                              aria-label="Tren TRIR bulanan tahun ini"
+                              className="mt-3"
+                            />
+                          )}
                         </>
                       )}
                     </div>
@@ -1533,7 +1617,7 @@ export default function App() {
                   </div>
 
                   {/* KPI 3: CAPA Closure Rate */}
-                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">
                         Inspeksi K3 &amp; CAPA
@@ -1553,12 +1637,27 @@ export default function App() {
                       ) : (
                         <>
                           <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
-                            {zoneCapaStats.rate.toFixed(1).replace('.', ',')}%
+                            <CountUp
+                              value={zoneCapaStats.rate}
+                              decimals={1}
+                              format={(n) => `${n.toFixed(1).replace('.', ',')}%`}
+                            />
                           </div>
                           <p className="text-xs text-muted mt-1 tabular-nums">
                             {zoneCapaStats.closedCount} dari {zoneCapaStats.totalCount} temuan
                             lapangan ditutup
                           </p>
+                          {findingsSeries.length >= 2 && (
+                            <BarSparkline
+                              data={findingsSeries}
+                              dataKey="value"
+                              height={32}
+                              color="#1D4ED8"
+                              animationDuration={250}
+                              aria-label="Temuan per periode"
+                              className="mt-3"
+                            />
+                          )}
                         </>
                       )}
                     </div>
@@ -1573,7 +1672,7 @@ export default function App() {
                   </div>
 
                   {/* KPI 4: APD, PTW & SIO Compliance */}
-                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between">
+                  <div className="bg-paper-2 rounded-xl p-5 sm:p-6 border border-rule hover:border-rule transition flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted">
                         Kepatuhan APD &amp; SIO
@@ -1593,7 +1692,11 @@ export default function App() {
                       ) : (
                         <>
                           <div className="text-2xl font-semibold tracking-tight text-ink tabular-nums">
-                            {realStats.compliance.rate.toFixed(1).replace('.', ',')}%
+                            <CountUp
+                              value={realStats.compliance.rate}
+                              decimals={1}
+                              format={(n) => `${n.toFixed(1).replace('.', ',')}%`}
+                            />
                           </div>
                           <p className="text-xs text-muted mt-1 tabular-nums">
                             {realStats.compliance.compliant} dari{' '}
@@ -1611,10 +1714,11 @@ export default function App() {
                       <span className="text-muted">P2H Rutin</span>
                     </div>
                   </div>
+                  </AnimatedGroup>
                 </section>
               )}
 
-              {/* 2. Interactive Chart.js Graphs */}
+              {/* 2. Grafik Interaktif (Bklit) */}
               <ChartsSection
                 trend={realStats.trend}
                 hazardSlices={realStats.hazardSlices}
@@ -1622,6 +1726,9 @@ export default function App() {
                 visible={showOverview}
                 isReadOnly={isReadOnly}
                 onManageHazards={() => setHazardManagerOpen(true)}
+                period={currentPeriod}
+                periodMode={periodMode}
+                year={currentYear}
               />
 
               {/* 3. CAPA Inspection Log */}
