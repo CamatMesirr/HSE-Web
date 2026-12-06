@@ -14,11 +14,10 @@ import {
   getK3AttachmentMeta,
   isSafeK3AttachmentDataUrl,
   K3_ATTACHMENT_ACCEPT,
-  K3_DOC_CATEGORY_META,
+  getK3DocCategoryMeta,
   readK3AttachmentFile,
 } from '../data/initialData';
 import type {
-  K3DocCategory,
   K3DocCategoryFilter,
   K3DocKind,
   K3DocumentRecord,
@@ -38,16 +37,6 @@ interface K3DocumentsSectionProps {
   ) => Promise<void> | void;
   onNotify: (message: string, type?: 'success' | 'info' | 'error') => void;
 }
-
-const CATEGORY_TABS: Array<{ key: K3DocCategoryFilter; label: string }> = [
-  { key: 'ALL', label: 'Semua' },
-  { key: 'JSA', label: 'JSA' },
-  { key: 'PTW', label: 'Izin Kerja' },
-  { key: 'CHECKLIST', label: 'Checklist' },
-  { key: 'HIRADC', label: 'HIRADC' },
-  { key: 'SOP', label: 'SOP / IK' },
-  { key: 'TBM', label: 'TBM & ERP' },
-];
 
 const KIND_TABS: Array<{ key: K3DocKind; label: string; hint: string }> = [
   {
@@ -92,9 +81,10 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
     let templateCount = 0;
     let archiveCount = 0;
     let attachedCount = 0;
-    const byKindCategory: Record<K3DocKind, Record<K3DocCategory, number>> = {
-      TEMPLATE: { JSA: 0, PTW: 0, CHECKLIST: 0, HIRADC: 0, SOP: 0, TBM: 0 },
-      ARCHIVE: { JSA: 0, PTW: 0, CHECKLIST: 0, HIRADC: 0, SOP: 0, TBM: 0 },
+    // Hitungan per jenis dihitung dinamis dari jenis yang benar-benar ada.
+    const byKindCategory: Record<K3DocKind, Record<string, number>> = {
+      TEMPLATE: {},
+      ARCHIVE: {},
     };
 
     for (const doc of zoneDocs) {
@@ -118,18 +108,38 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
 
   const activeKindMeta = KIND_TABS.find((tab) => tab.key === activeKind) ?? KIND_TABS[0];
 
+  // Tab jenis dokumen dinamis: hanya jenis yang benar-benar ada di data
+  // tab yang aktif, terurut abjad; bila belum ada dokumen, hanya ada "Semua".
+  const availableCategories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const doc of zoneDocs) {
+      if (doc.kind !== activeKind) continue;
+      const clean = (doc.category || '').trim();
+      if (clean) seen.add(clean);
+    }
+    return [...seen].sort((a, b) => a.localeCompare(b, 'id'));
+  }, [zoneDocs, activeKind]);
+
+  // Bila filter lama tidak ada lagi di daftar dinamis, anggap "Semua".
+  const effectiveCategoryFilter =
+    categoryFilter !== 'ALL' && !availableCategories.includes(categoryFilter)
+      ? 'ALL'
+      : categoryFilter;
+
   const filteredDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return zoneDocs
       .filter((doc) => {
         if (doc.kind !== activeKind) return false;
-        if (categoryFilter !== 'ALL' && doc.category !== categoryFilter) return false;
+        if (effectiveCategoryFilter !== 'ALL' && doc.category !== effectiveCategoryFilter)
+          return false;
         if (q) {
           const hay = [
             doc.title,
             doc.description,
             doc.fileName,
-            K3_DOC_CATEGORY_META[doc.category].label,
+            doc.category,
+            getK3DocCategoryMeta(doc.category).label,
           ]
             .join(' ')
             .toLowerCase();
@@ -138,7 +148,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
         return true;
       })
       .sort((a, b) => a.title.localeCompare(b.title));
-  }, [zoneDocs, activeKind, categoryFilter, searchQuery]);
+  }, [zoneDocs, activeKind, effectiveCategoryFilter, searchQuery]);
 
   const handleTriggerQuickUpload = (docNumber: string) => {
     if (isReadOnly || uploadingDocNumber) return;
@@ -262,7 +272,10 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveKind(tab.key)}
+                  onClick={() => {
+                    setActiveKind(tab.key);
+                    setCategoryFilter('ALL');
+                  }}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-paper-2 text-ink shadow-[0_1px_2px_rgba(27,31,28,0.12)]'
@@ -280,10 +293,16 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
 
         {/* Filter Toolbar */}
         <div className="p-4 sm:p-5 border-b border-paper-3 space-y-3.5">
-          {/* Category Segmented Controls */}
+          {/* Category Segmented Controls (dinamis dari jenis yang ada di data) */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {CATEGORY_TABS.map((tab) => {
-              const active = categoryFilter === tab.key;
+            {[
+              { key: 'ALL' as K3DocCategoryFilter, label: 'Semua' },
+              ...availableCategories.map((cat) => ({
+                key: cat as K3DocCategoryFilter,
+                label: getK3DocCategoryMeta(cat).shortLabel,
+              })),
+            ].map((tab) => {
+              const active = effectiveCategoryFilter === tab.key;
               const count =
                 tab.key === 'ALL'
                   ? activeKind === 'TEMPLATE'
@@ -368,7 +387,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
               </thead>
               <tbody className="divide-y divide-paper-3 text-xs">
                 {filteredDocs.map((doc) => {
-                  const catMeta = K3_DOC_CATEGORY_META[doc.category];
+                  const catMeta = getK3DocCategoryMeta(doc.category);
                   const hasAttachment = Boolean(
                     doc.fileData && isSafeK3AttachmentDataUrl(doc.fileData)
                   );
@@ -403,7 +422,12 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                       </td>
 
                       <td className="py-4 px-4 whitespace-nowrap">
-                        <span className="font-medium text-accent-deep">{catMeta.shortLabel}</span>
+                        <span
+                          className="inline-block max-w-[160px] truncate align-middle font-medium text-accent-deep"
+                          title={catMeta.shortLabel}
+                        >
+                          {catMeta.shortLabel}
+                        </span>
                       </td>
 
                       <td className="py-4 px-4 min-w-[180px]">
