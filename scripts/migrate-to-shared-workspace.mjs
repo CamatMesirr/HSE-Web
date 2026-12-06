@@ -88,7 +88,15 @@ const databaseId =
 const apply = args.apply === true || args.apply === 'true';
 const overwrite = args.overwrite === true || args.overwrite === 'true';
 
-if (!serviceAccountPath || typeof serviceAccountPath !== 'string') fail('missing --service-account=/path/to/service-account.json');
+// --service-account is now OPTIONAL (legacy path only). The preferred
+// credentials are Application Default Credentials: the GitHub workflow
+// authenticates with google-github-actions/auth, which sets
+// GOOGLE_APPLICATION_CREDENTIALS, and admin.credential.applicationDefault()
+// picks it up — no JSON file is parsed by this script at all, so a
+// secret that GitHub log-masking / shell quoting mangles cannot break
+// the run with a JSON.parse error (that is what killed run 47693630292).
+// If --service-account IS given and parses, it is still honoured;
+// if it does not parse, the script falls back to ADC instead of dying.
 // sourceUid is optional: if not given it is resolved in main() by email
 // lookup (metamuse1@gmail.com, fallback metamuse1@hse-dmt.local).
 if (sourceUid === SHARED_WORKSPACE_ID) fail('source-uid must not be the shared workspace id');
@@ -105,10 +113,28 @@ async function findUidByEmail(email) {
   return null;
 }
 
-const serviceAccount = JSON.parse(readFileSync(serviceAccountPath, 'utf8'));
+let credential;
+let projectId = 'metatrader5-513017';
+if (serviceAccountPath && typeof serviceAccountPath === 'string') {
+  try {
+    const serviceAccount = JSON.parse(readFileSync(serviceAccountPath, 'utf8'));
+    credential = admin.credential.cert(serviceAccount);
+    projectId = serviceAccount.project_id || projectId;
+    console.log('Using --service-account file for credentials (legacy path).');
+  } catch (error) {
+    console.log(
+      `NOTE: --service-account file could not be parsed (${error.message}); ` +
+        'falling back to Application Default Credentials.'
+    );
+  }
+}
+if (!credential) {
+  credential = admin.credential.applicationDefault();
+  console.log('Using Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS).');
+}
 admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-  databaseURL: `https://${serviceAccount.project_id}.firebaseio.com`,
+  credential,
+  databaseURL: `https://${projectId}.firebaseio.com`,
 });
 const db = admin.firestore();
 db.settings({ databaseId });
