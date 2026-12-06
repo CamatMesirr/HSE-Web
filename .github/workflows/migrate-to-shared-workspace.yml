@@ -1,0 +1,87 @@
+name: Migrate to Shared Workspace
+
+# Copies HSE data from the metamuse1 personal workspace
+# (users/<UID-metamuse1>/...) to the shared project workspace
+# (users/project-dmt/...) using Firebase Admin (bypasses firestore.rules).
+#
+# Run this BEFORE merging shared-workspace to main. Trigger it manually
+# (Actions > Migrate to Shared Workspace > Run workflow) and select the
+# shared-workspace branch. First run with apply=false (dry run, writes
+# nothing) and check the counts in the log; then re-run with apply=true.
+# After the merge the same workflow exists on main and can be re-run
+# safely — the script skips documents already present in the target, so
+# running it twice does not duplicate anything, and it never modifies or
+# deletes the source workspace.
+#
+# The source account is found by EMAIL (default metamuse1@gmail.com,
+# fallback metamuse1@hse-dmt.local) via Admin listUsers — no UID is
+# needed from the user. Uses the existing repo secret
+# FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017.
+#
+# Expected result after apply: users/project-dmt/k3docs = 34 documents
+# (22 Template + 12 Arsip), plus the CAPA/APAR/employees/man-hours
+# copied from the metamuse1 workspace.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply (write to Firestore). false = dry run only, writes nothing.'
+        required: true
+        type: boolean
+        default: false
+      source_email:
+        description: 'Email of the source account (found via Admin listUsers).'
+        required: true
+        type: string
+        default: 'metamuse1@gmail.com'
+      database:
+        description: 'Firestore database id.'
+        required: true
+        type: string
+        default: 'ai-studio-hsefieldlogk3por-bb0637e5-2ecf-4852-aa8a-62b4ea84842a'
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Write service-account file (from repo secret)
+        run: |
+          printf '%s' "${{ secrets.FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 }}" > "$HOME/firebase-service-account.json"
+          chmod 600 "$HOME/firebase-service-account.json"
+
+      - name: Prepare migration runner (scratch dir, not the repo)
+        run: |
+          mkdir -p /tmp/migrate-run
+          cp scripts/migrate-to-shared-workspace.mjs /tmp/migrate-run/migrate-to-shared-workspace.mjs
+          cd /tmp/migrate-run
+          npm init -y >/dev/null
+          npm install firebase-admin
+
+      - name: Run migration (dry run unless apply=true)
+        run: |
+          APPLY_FLAG=""
+          if [ "${{ inputs.apply }}" = "true" ]; then APPLY_FLAG="--apply"; fi
+          node /tmp/migrate-run/migrate-to-shared-workspace.mjs \
+            --service-account "$HOME/firebase-service-account.json" \
+            --source-email "${{ inputs.source_email }}" \
+            --database "${{ inputs.database }}" \
+            $APPLY_FLAG
+
+      - name: Expected counts reminder
+        run: |
+          echo "After an --apply run, users/project-dmt/k3docs must be 34 documents (22 Template + 12 Arsip)."
+          echo "If the log above shows fewer, do NOT merge yet — re-run or check the source workspace."
+
+      - name: Remove service-account file
+        if: always()
+        run: rm -f "$HOME/firebase-service-account.json"

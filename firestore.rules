@@ -38,6 +38,26 @@ service cloud.firestore {
       return isAuthenticatedAccount() && request.auth.uid == userId;
     }
 
+    // Shared project workspace: users/project-dmt/...
+    // A Firebase uid can never equal 'project-dmt', so isOwner() alone can
+    // never authorize shared reads/writes — use isSharedMember() instead.
+    function isSharedWorkspace(userId) {
+      return userId == 'project-dmt';
+    }
+
+    // Any signed-in (non-anonymous) HSE account is a member of the shared
+    // project workspace and may read/write it.
+    function isSharedMember(userId) {
+      return isAuthenticatedAccount() && isSharedWorkspace(userId);
+    }
+
+    // Unauthenticated (guest) reads — shared workspace ONLY, and only for
+    // non-PII collections (capa, apar, k3docs, manhours, stats).
+    // NEVER use for employees/ or settings/.
+    function isPublicSharedRead(userId) {
+      return isSharedWorkspace(userId);
+    }
+
     // Zero-lookup bootstrapped admin check (safe for allow list, requires verified email)
     function isBootstrappedAdmin() {
       return isVerified() && request.auth.token.email == 'khoirulasn9@gmail.com';
@@ -359,7 +379,7 @@ service cloud.firestore {
 
     // User profile & private HSE workspace root
     match /users/{userId} {
-      allow get: if isAuthenticatedAccount() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId) && (isSharedWorkspace(userId) || (isAuthenticatedAccount() && (isOwner(userId) || isAdmin())));
       allow list: if isAuthenticatedAccount() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
 
       allow create: if isAuthenticatedAccount() &&
@@ -367,7 +387,7 @@ service cloud.firestore {
         isValidUserProfile(incoming(), userId) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        isOwner(userId);
+        (isOwner(userId) || isSharedMember(userId));
 
       allow update: if isAuthenticatedAccount() &&
         isValidId(userId) &&
@@ -376,14 +396,14 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'seeded', 'updatedAt']) &&
-        (isOwner(userId) || isAdmin());
+        (isOwner(userId) || isSharedMember(userId) || isAdmin());
 
       allow delete: if false;
 
       // CAPA Inspection Findings subcollection
       match /capa/{capaId} {
-        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(capaId) && (isOwner(userId) || isAdmin());
-        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+        allow get: if isValidId(userId) && isValidId(capaId) && (isOwner(userId) || isSharedMember(userId) || isAdmin() || isPublicSharedRead(userId));
+        allow list: if isValidId(userId) && (isPublicSharedRead(userId) || (isAuthenticatedAccount() && (isSharedMember(userId) || resource.data.ownerId == request.auth.uid || isBootstrappedAdmin())));
 
         allow create: if isAuthenticatedAccount() &&
           isValidId(userId) &&
@@ -391,7 +411,7 @@ service cloud.firestore {
           isValidCapaRecord(incoming(), userId, capaId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          isOwner(userId) &&
+          (isOwner(userId) || isSharedMember(userId)) &&
           parentUserExists(userId);
 
         allow update: if isAuthenticatedAccount() &&
@@ -404,20 +424,20 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           parentUserExists(userId) && (
             // Action 1: Close OPEN CAPA finding (with optional After photo)
-            (isOwner(userId) && existing().status == 'OPEN' && incoming().status == 'CLOSED' &&
+            ((isOwner(userId) || isSharedMember(userId)) && existing().status == 'OPEN' && incoming().status == 'CLOSED' &&
               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'afterPhoto', 'updatedAt'])) ||
             // Action 2: Reopen or update verification photo/status by owner or admin
-            ((isOwner(userId) || isAdmin()) &&
+            ((isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'afterPhoto', 'updatedAt']))
           );
 
-        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(capaId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(capaId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
       }
 
       // Employee Dossiers & K3 Certifications subcollection (Strict PII Isolation)
       match /employees/{employeeId} {
-        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(employeeId) && (isOwner(userId) || isAdmin());
-        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(employeeId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (isSharedMember(userId) || resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
 
         allow create: if isAuthenticatedAccount() &&
           isValidId(userId) &&
@@ -425,7 +445,7 @@ service cloud.firestore {
           isValidEmployeeRecord(incoming(), userId, employeeId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          isOwner(userId) &&
+          (isOwner(userId) || isSharedMember(userId)) &&
           parentUserExists(userId);
 
         allow update: if isAuthenticatedAccount() &&
@@ -441,16 +461,16 @@ service cloud.firestore {
             'zone', 'employmentStatus', 'supervisor', 'docs', 'photo',
             'certifications', 'updatedAt'
           ]) &&
-          (isOwner(userId) || isAdmin()) &&
+          (isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
           parentUserExists(userId);
 
-        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(employeeId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(employeeId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
       }
 
       // Workspace KPI & Chart Statistics subcollection
       match /stats/{statId} {
-        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(statId) && (isOwner(userId) || isAdmin());
-        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+        allow get: if isValidId(userId) && isValidId(statId) && (isOwner(userId) || isSharedMember(userId) || isAdmin() || isPublicSharedRead(userId));
+        allow list: if isValidId(userId) && (isPublicSharedRead(userId) || (isAuthenticatedAccount() && (isSharedMember(userId) || resource.data.ownerId == request.auth.uid || isBootstrappedAdmin())));
 
         allow create: if isAuthenticatedAccount() &&
           isValidId(userId) &&
@@ -458,7 +478,7 @@ service cloud.firestore {
           isValidWorkspaceStats(incoming(), userId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          isOwner(userId) &&
+          (isOwner(userId) || isSharedMember(userId)) &&
           parentUserExists(userId);
 
         allow update: if isAuthenticatedAccount() &&
@@ -469,16 +489,16 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly(['zones', 'updatedAt']) &&
-          (isOwner(userId) || isAdmin()) &&
+          (isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
           parentUserExists(userId);
 
-        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(statId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(statId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
       }
 
       // Hazard category settings (user-managed, single doc: hazardCategories)
       match /settings/{settingId} {
-        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(settingId) && (isOwner(userId) || isAdmin());
-        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(settingId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
+        allow list: if isAuthenticatedAccount() && (isSharedMember(userId) || resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
 
         allow create: if isAuthenticatedAccount() &&
           isValidId(userId) &&
@@ -486,7 +506,7 @@ service cloud.firestore {
           isValidSettingsRecord(incoming(), userId, settingId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          isOwner(userId) &&
+          (isOwner(userId) || isSharedMember(userId)) &&
           parentUserExists(userId);
 
         allow update: if isAuthenticatedAccount() &&
@@ -498,16 +518,16 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly(['categories', 'updatedAt']) &&
-          (isOwner(userId) || isAdmin()) &&
+          (isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
           parentUserExists(userId);
 
-        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(settingId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(settingId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
       }
 
       // Monthly Safe Man-Hours records, one doc per zone + period
       match /manhours/{recordId} {
-        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isAdmin());
-        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+        allow get: if isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isSharedMember(userId) || isAdmin() || isPublicSharedRead(userId));
+        allow list: if isValidId(userId) && (isPublicSharedRead(userId) || (isAuthenticatedAccount() && (isSharedMember(userId) || resource.data.ownerId == request.auth.uid || isBootstrappedAdmin())));
 
         allow create: if isAuthenticatedAccount() &&
           isValidId(userId) &&
@@ -515,7 +535,7 @@ service cloud.firestore {
           isValidManHoursRecord(incoming(), userId, recordId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          isOwner(userId) &&
+          (isOwner(userId) || isSharedMember(userId)) &&
           parentUserExists(userId);
 
         allow update: if isAuthenticatedAccount() &&
@@ -531,16 +551,16 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly([
             'manhours', 'recordable', 'lti', 'note', 'updatedAt'
           ]) &&
-          (isOwner(userId) || isAdmin()) &&
+          (isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
           parentUserExists(userId);
 
-        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
       }
 
       // APAR Fire Extinguisher Checklist & Expiry Tracking subcollection
       match /apar/{aparId} {
-        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(aparId) && (isOwner(userId) || isAdmin());
-        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+        allow get: if isValidId(userId) && isValidId(aparId) && (isOwner(userId) || isSharedMember(userId) || isAdmin() || isPublicSharedRead(userId));
+        allow list: if isValidId(userId) && (isPublicSharedRead(userId) || (isAuthenticatedAccount() && (isSharedMember(userId) || resource.data.ownerId == request.auth.uid || isBootstrappedAdmin())));
 
         allow create: if isAuthenticatedAccount() &&
           isValidId(userId) &&
@@ -548,7 +568,7 @@ service cloud.firestore {
           isValidAparRecord(incoming(), userId, aparId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          isOwner(userId) &&
+          (isOwner(userId) || isSharedMember(userId)) &&
           parentUserExists(userId);
 
         allow update: if isAuthenticatedAccount() &&
@@ -561,25 +581,25 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           parentUserExists(userId) && (
             // Action 1: Routine physical checklist inspection & schedule update
-            ((isOwner(userId) || isAdmin()) &&
+            ((isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'checklist', 'lastCheckedDate', 'nextMaintenanceDate', 'inspector', 'notes', 'updatedAt'
               ])) ||
             // Action 2: Refill / expiry renewal & unit placement update
-            ((isOwner(userId) || isAdmin()) &&
+            ((isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'location', 'zone', 'type', 'capacity', 'expiryDate', 'nextMaintenanceDate',
                 'lastCheckedDate', 'inspector', 'checklist', 'notes', 'updatedAt'
               ]))
           );
 
-        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(aparId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(aparId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
       }
 
       // K3 Operational Documents subcollection (JSA, PTW, Checklists, HIRADC, SOP, TBM)
       match /k3docs/{docId} {
-        allow get: if isAuthenticatedAccount() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-        allow list: if isAuthenticatedAccount() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isSharedMember(userId) || isAdmin() || isPublicSharedRead(userId));
+        allow list: if isValidId(userId) && (isPublicSharedRead(userId) || (isAuthenticatedAccount() && (isSharedMember(userId) || resource.data.ownerId == request.auth.uid || isBootstrappedAdmin())));
 
         allow create: if isAuthenticatedAccount() &&
           isValidId(userId) &&
@@ -587,7 +607,7 @@ service cloud.firestore {
           isValidK3DocumentRecord(incoming(), userId, docId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          isOwner(userId) &&
+          (isOwner(userId) || isSharedMember(userId)) &&
           parentUserExists(userId);
 
         allow update: if isAuthenticatedAccount() &&
@@ -601,14 +621,14 @@ service cloud.firestore {
           parentUserExists(userId) && (
             // Action: Ubah isi dokumen (jenis, kategori, judul, deskripsi)
             // atau ganti lampiran berkas
-            ((isOwner(userId) || isAdmin()) &&
+            ((isOwner(userId) || isSharedMember(userId) || isAdmin()) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'kind', 'category', 'title', 'zone', 'description',
                 'fileName', 'fileData', 'updatedAt'
               ]))
           );
 
-        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow delete: if isAuthenticatedAccount() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isSharedMember(userId) || isAdmin());
       }
     }
   }

@@ -23,6 +23,25 @@ import type {
 } from '../types/hse';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
+/**
+ * SHARED PROJECT WORKSPACE (data bersama proyek).
+ *
+ * Semua data HSE kini tinggal di SATU ruang kerja proyek, bukan lagi di
+ * ruang kerja per akun:
+ *   users/project-dmt/capa, apar, employees, k3docs, manhours, settings
+ *
+ * - Setiap akun HSE yang login membaca & menulis ruang kerja yang sama,
+ *   jadi akun lain langsung melihat data yang diunggah metamuse1.
+ * - `ownerId` semua record baru adalah SHARED_WORKSPACE_ID.
+ * - Data lama metamuse1 TIDAK otomatis pindah: jalankan
+ *   scripts/migrate-to-shared-workspace.mjs (lihat docs/SHARED_WORKSPACE.md)
+ *   untuk menyalin users/<uid-metamuse1>/... ke users/project-dmt/...
+ *   SEBELUM branch ini di-merge, supaya tampilan bersama tidak kosong.
+ * - UID metamuse1 TIDAK ditulis di kode (tidak diketahui dari kode saja);
+ *   migrasi memakai uid itu sebagai argumen, bukan sebagai konstanta.
+ */
+export const SHARED_WORKSPACE_ID = 'project-dmt';
+
 // Blueprint-synchronized volumetric limits
 export const BLUEPRINT_LIMITS = {
   ID_REGEX: /^[a-zA-Z0-9_-]+$/,
@@ -336,6 +355,48 @@ export async function ensureUserWorkspace(user: User): Promise<void> {
   }
 }
 
+/**
+ * Buat profil ruang kerja bersama proyek (users/project-dmt).
+ * Dipanggil saat akun HSE login, sebelum data bersama dibaca/ditulis —
+ * rules memakai parentUserExists('project-dmt'), jadi dokumen induk ini
+ * harus ada. Hanya akun yang login yang boleh memanggilnya (rules
+ * menolak pembuatan profil bersama oleh tamu / tanpa login).
+ * Profil per akun (ensureUserWorkspace) tetap dibuat seperti biasa.
+ */
+export async function ensureSharedWorkspace(): Promise<void> {
+  const userPath = `users/${SHARED_WORKSPACE_ID}`;
+  const sharedRef = doc(db, 'users', SHARED_WORKSPACE_ID);
+
+  let snap;
+  try {
+    snap = await getDoc(sharedRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, userPath);
+  }
+
+  if (!snap.exists()) {
+    try {
+      await setDoc(sharedRef, {
+        uid: SHARED_WORKSPACE_ID,
+        displayName: 'PT. Daya Mulia Turangga — Proyek Bersama',
+        email: '',
+        photoURL: '',
+        seeded: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, userPath);
+    }
+  } else {
+    try {
+      await updateDoc(sharedRef, { updatedAt: serverTimestamp() });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, userPath);
+    }
+  }
+}
+
 export interface WorkspaceSubscriptionCallbacks {
   onCapaChange: (items: CapaItem[]) => void;
   onEmployeesChange: (employees: EmployeeRecord[]) => void;
@@ -346,8 +407,10 @@ export interface WorkspaceSubscriptionCallbacks {
 
 export function subscribeToWorkspaceData(
   uid: string,
-  callbacks: WorkspaceSubscriptionCallbacks
+  callbacks: WorkspaceSubscriptionCallbacks,
+  options?: { includeEmployees?: boolean }
 ): () => void {
+  const includeEmployees = options?.includeEmployees !== false;
   const capaPath = `users/${uid}/capa`;
   const empPath = `users/${uid}/employees`;
   const aparPath = `users/${uid}/apar`;
@@ -398,7 +461,8 @@ export function subscribeToWorkspaceData(
     }
   );
 
-  const unsubEmp = onSnapshot(
+  const unsubEmp = includeEmployees
+    ? onSnapshot(
     empQuery,
     (snapshot) => {
       const rows = snapshot.docs.map((d) => {
@@ -462,7 +526,8 @@ export function subscribeToWorkspaceData(
         callbacks.onError(wrapped as Error);
       }
     }
-  );
+  )
+    : () => {};
 
   const unsubApar = onSnapshot(
     aparQuery,
@@ -552,6 +617,23 @@ export function subscribeToWorkspaceData(
     unsubApar();
     unsubK3Docs();
   };
+}
+
+/**
+ * Subscription baca-saja untuk Mode Tamu (tanpa login).
+ * Hanya CAPA, APAR, dan Dokumen K3 — TIDAK PERNAH employees (NIK/KK/NPWP,
+ * foto KTP, dan data pribadi lain). Man-hours dibaca terpisah lewat
+ * subscribeToManHours(SHARED_WORKSPACE_ID, ...).
+ * Rules mengizinkan baca publik hanya di users/project-dmt/{capa,apar,
+ * k3docs,manhours,stats}; baca publik employees/settings selalu ditolak.
+ */
+export function subscribeToSharedPublicData(
+  callbacks: Omit<WorkspaceSubscriptionCallbacks, 'onEmployeesChange'>
+): () => void {
+  return subscribeToWorkspaceData(SHARED_WORKSPACE_ID, {
+    ...callbacks,
+    onEmployeesChange: () => {},
+  }, { includeEmployees: false });
 }
 
 export async function createCapaInFirestore(uid: string, entry: CapaItem): Promise<void> {

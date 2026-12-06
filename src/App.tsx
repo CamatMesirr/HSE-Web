@@ -62,11 +62,14 @@ import {
   deleteEmployeeInFirestore,
   deleteK3DocumentInFirestore,
   deleteManHoursRecord,
+  ensureSharedWorkspace,
   ensureUserWorkspace,
   saveHazardCategories,
   saveManHoursRecord,
+  SHARED_WORKSPACE_ID,
   subscribeToHazardCategories,
   subscribeToManHours,
+  subscribeToSharedPublicData,
   subscribeToWorkspaceData,
   updateAparInspectionInFirestore,
   updateCapaInFirestore,
@@ -247,7 +250,13 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Initialize & subscribe to user's private Cloud Firestore workspace
+  // Initialize & subscribe to the SHARED project Cloud Firestore workspace
+  // (users/project-dmt/...). Every signed-in HSE account reads & writes the
+  // SAME workspace, so data uploaded by metamuse1 is visible to other
+  // accounts. The per-account profile (ensureUserWorkspace) is still created
+  // for audit, but no project data lives under users/{user.uid} anymore.
+  // Existing metamuse1 data must be migrated first — see
+  // docs/SHARED_WORKSPACE.md and scripts/migrate-to-shared-workspace.mjs.
   useEffect(() => {
     if (!user) return;
 
@@ -259,9 +268,10 @@ export default function App() {
     const bootstrapWorkspace = async () => {
       try {
         await ensureUserWorkspace(user);
+        await ensureSharedWorkspace();
         if (cancelled) return;
 
-        unsubscribeData = subscribeToWorkspaceData(user.uid, {
+        unsubscribeData = subscribeToWorkspaceData(SHARED_WORKSPACE_ID, {
           onCapaChange: (items) => {
             if (!cancelled) setCapaItems(items);
           },
@@ -281,7 +291,7 @@ export default function App() {
 
         // Kategori bahaya custom (Firestore; fallback localStorage bila aturan
         // Firestore baru belum di-deploy atau pengguna belum login cloud).
-        const unsubscribeHazards = subscribeToHazardCategories(user.uid, {
+        const unsubscribeHazards = subscribeToHazardCategories(SHARED_WORKSPACE_ID, {
           onChange: (categories) => {
             if (cancelled) return;
             if (categories) {
@@ -309,7 +319,7 @@ export default function App() {
         });
 
         // Catatan man-hours bulanan (Firestore; fallback localStorage).
-        const unsubscribeManHours = subscribeToManHours(user.uid, {
+        const unsubscribeManHours = subscribeToManHours(SHARED_WORKSPACE_ID, {
           onChange: (records) => {
             if (cancelled) return;
             setManHoursRecords(records);
@@ -359,6 +369,43 @@ export default function App() {
       if (unsubscribeSettings) unsubscribeSettings();
     };
   }, [user, showToast]);
+
+  // Guest mode: subscribe to the SHARED project's public data (read-only).
+  // Only CAPA, APAR, Dokumen K3, and Man-Hours — employees (NIK/KK/NPWP,
+  // KTP photos) are NEVER loaded here, and rules deny public reads of them.
+  // Errors are swallowed on purpose: if the new rules are not deployed yet,
+  // guest mode simply stays empty instead of crashing the page.
+  useEffect(() => {
+    if (!isGuest || user) return;
+
+    let cancelled = false;
+    setWorkspaceReady(false);
+    const unsubscribePublic = subscribeToSharedPublicData({
+      onCapaChange: (items) => {
+        if (!cancelled) setCapaItems(items);
+      },
+      onAparChange: (items) => {
+        if (!cancelled) setAparItems(items);
+      },
+      onK3DocsChange: (docs) => {
+        if (!cancelled) setK3Docs(docs);
+      },
+      onError: () => {},
+    });
+    const unsubscribeManHours = subscribeToManHours(SHARED_WORKSPACE_ID, {
+      onChange: (records) => {
+        if (!cancelled) setManHoursRecords(records);
+      },
+      onError: () => {},
+    });
+    setWorkspaceReady(true);
+
+    return () => {
+      cancelled = true;
+      unsubscribePublic();
+      unsubscribeManHours();
+    };
+  }, [isGuest, user]);
 
   // Optional Google Sheets push
   const pushToGoogleSheets = useCallback(
@@ -539,8 +586,10 @@ export default function App() {
 
   // Handlers
   const handleEnterGuestMode = () => {
-    // Mode Tamu menampilkan ruang kerja KOSONG (hanya lihat) — tidak ada lagi
-    // data contoh/simulasi yang bisa disangka data proyek nyata.
+    // Mode Tamu menampilkan DATA BERSAMA proyek (hanya lihat) — CAPA, APAR,
+    // Dokumen K3, dan Man-Hours dari users/project-dmt. Tidak ada lagi data
+    // contoh/simulasi yang bisa disangka data proyek nyata, dan data
+    // karyawan (PII) tidak pernah dimuat di mode ini.
     setCapaItems([]);
     setAparItems([]);
     setK3Docs([]);
@@ -563,7 +612,7 @@ export default function App() {
     setIsGuest(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(
-      'Masuk sebagai Tamu (Mode Lihat Saja). Masuk dengan akun HSE untuk melihat data nyata.',
+      'Masuk sebagai Tamu (Mode Lihat Saja). Menampilkan data bersama proyek; masuk dengan akun HSE untuk mengubah data atau melihat data karyawan.',
       'info'
     );
   };
@@ -595,7 +644,7 @@ export default function App() {
     const newStatus: CapaItem['status'] = target.status === 'OPEN' ? 'CLOSED' : 'OPEN';
 
     try {
-      await updateCapaInFirestore(user.uid, id, newStatus, target.afterPhoto);
+      await updateCapaInFirestore(SHARED_WORKSPACE_ID, id, newStatus, target.afterPhoto);
       pushToGoogleSheets('UPDATE_CAPA', {
         id,
         status: newStatus,
@@ -617,7 +666,7 @@ export default function App() {
     // Grafik & donat dihitung ulang otomatis dari data CAPA nyata — tidak ada
     // lagi penyesuaian angka stats simulasi di sini.
     try {
-      await createCapaInFirestore(user.uid, newEntry);
+      await createCapaInFirestore(SHARED_WORKSPACE_ID, newEntry);
       setReportModalOpen(false);
       pushToGoogleSheets('ADD_CAPA', newEntry);
       showToast(
@@ -634,7 +683,7 @@ export default function App() {
   const handleUploadAfterPhoto = async (id: string, compressedDataUrl: string) => {
     if (isReadOnly || !user) return;
     try {
-      await updateCapaInFirestore(user.uid, id, 'CLOSED', compressedDataUrl);
+      await updateCapaInFirestore(SHARED_WORKSPACE_ID, id, 'CLOSED', compressedDataUrl);
       pushToGoogleSheets('UPDATE_CAPA', {
         id,
         status: 'CLOSED',
@@ -649,7 +698,7 @@ export default function App() {
   const handleAddEmployee = async (newEmp: EmployeeRecord) => {
     if (isReadOnly || !user) return;
     try {
-      await createEmployeeInFirestore(user.uid, newEmp);
+      await createEmployeeInFirestore(SHARED_WORKSPACE_ID, newEmp);
       setEmployeeFormOpen(false);
       pushToGoogleSheets('ADD_EMPLOYEE', newEmp);
       showToast(`Karyawan ${newEmp.fullName} (${newEmp.nrp}) berhasil didaftarkan.`, 'success');
@@ -661,7 +710,7 @@ export default function App() {
   const handleAddApar = async (newApar: AparRecord) => {
     if (isReadOnly || !user) return;
     try {
-      await createAparInFirestore(user.uid, newApar);
+      await createAparInFirestore(SHARED_WORKSPACE_ID, newApar);
       setAparFormOpen(false);
       showToast(`Unit APAR ${newApar.code} berhasil ditambahkan ke daftar lokasi.`, 'success');
     } catch (err) {
@@ -683,7 +732,7 @@ export default function App() {
   ) => {
     if (isReadOnly || !user) return;
     try {
-      await updateAparInspectionInFirestore(user.uid, code, updates);
+      await updateAparInspectionInFirestore(SHARED_WORKSPACE_ID, code, updates);
       showToast(successMessage, 'success');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
@@ -693,7 +742,7 @@ export default function App() {
   const handleAddK3Doc = async (newDoc: K3DocumentRecord) => {
     if (isReadOnly || !user) return;
     try {
-      await createK3DocumentInFirestore(user.uid, newDoc);
+      await createK3DocumentInFirestore(SHARED_WORKSPACE_ID, newDoc);
       setK3DocFormOpen(false);
       setEditingK3Doc(null);
       showToast(`Dokumen "${newDoc.title}" berhasil disimpan ke Cloud.`, 'success');
@@ -715,7 +764,7 @@ export default function App() {
   ) => {
     if (isReadOnly || !user) return;
     try {
-      await updateK3DocumentInFirestore(user.uid, docNumber, updates);
+      await updateK3DocumentInFirestore(SHARED_WORKSPACE_ID, docNumber, updates);
       setK3DocFormOpen(false);
       setEditingK3Doc(null);
       showToast('Dokumen K3 berhasil diperbarui.', 'success');
@@ -731,7 +780,7 @@ export default function App() {
   ) => {
     if (isReadOnly || !user) return;
     try {
-      await updateK3DocumentAttachmentInFirestore(user.uid, docNumber, { fileName, fileData });
+      await updateK3DocumentAttachmentInFirestore(SHARED_WORKSPACE_ID, docNumber, { fileName, fileData });
       showToast(
         fileName
           ? `Berkas "${fileName}" berhasil diunggah.`
@@ -746,7 +795,7 @@ export default function App() {
   const handleDeleteK3Doc = async (docNumber: string) => {
     if (isReadOnly || !user) return;
     try {
-      await deleteK3DocumentInFirestore(user.uid, docNumber);
+      await deleteK3DocumentInFirestore(SHARED_WORKSPACE_ID, docNumber);
       showToast('Dokumen K3 telah dihapus.', 'info');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
@@ -756,7 +805,7 @@ export default function App() {
   const handleDeleteCapa = async (id: string) => {
     if (isReadOnly || !user) return;
     try {
-      await deleteCapaInFirestore(user.uid, id);
+      await deleteCapaInFirestore(SHARED_WORKSPACE_ID, id);
       showToast(`Temuan ${id} telah dihapus.`, 'info');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
@@ -766,7 +815,7 @@ export default function App() {
   const handleDeleteApar = async (code: string) => {
     if (isReadOnly || !user) return;
     try {
-      await deleteAparInFirestore(user.uid, code);
+      await deleteAparInFirestore(SHARED_WORKSPACE_ID, code);
       showToast(`Unit APAR ${code} telah dihapus.`, 'info');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
@@ -776,7 +825,7 @@ export default function App() {
   const handleDeleteEmployee = async (nrp: string) => {
     if (isReadOnly || !user) return;
     try {
-      await deleteEmployeeInFirestore(user.uid, nrp);
+      await deleteEmployeeInFirestore(SHARED_WORKSPACE_ID, nrp);
       showToast(`Data karyawan ${nrp} telah dihapus.`, 'info');
     } catch (err) {
       setFatalError(err instanceof Error ? err : new Error(String(err)));
@@ -793,7 +842,7 @@ export default function App() {
     }
     if (!user) return;
     try {
-      await saveHazardCategories(user.uid, categories);
+      await saveHazardCategories(SHARED_WORKSPACE_ID, categories);
       showToast('Kategori bahaya berhasil disimpan ke Cloud.', 'success');
     } catch {
       showToast(
@@ -820,7 +869,7 @@ export default function App() {
       return;
     }
     try {
-      await saveManHoursRecord(user.uid, record);
+      await saveManHoursRecord(SHARED_WORKSPACE_ID, record);
       showToast('Man-hours berhasil disimpan ke Cloud.', 'success');
     } catch {
       setManHoursRecords((prev) => {
@@ -847,7 +896,7 @@ export default function App() {
       return;
     }
     try {
-      await deleteManHoursRecord(user.uid, recordId);
+      await deleteManHoursRecord(SHARED_WORKSPACE_ID, recordId);
       showToast('Catatan man-hours telah dihapus.', 'info');
     } catch {
       setManHoursRecords((prev) => prev.filter((r) => r.id !== recordId));

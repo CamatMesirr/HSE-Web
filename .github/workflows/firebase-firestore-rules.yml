@@ -1,0 +1,54 @@
+name: Deploy Firestore Rules
+
+# Deploys firestore.rules to the NAMED Firestore database declared in
+# firebase.json (ai-studio-hsefieldlogk3por-bb0637e5-2ecf-4852-aa8a-62b4ea84842a).
+# Do NOT point this at the (default) database: that database does not exist
+# in project metatrader5-513017, and trying to create it fails with a
+# billing error (seen 6 Dec 2026). firebase.json already carries the
+# database name, so `firebase deploy --only firestore:rules` targets it.
+#
+# Triggered automatically on push to main when the rules change, and
+# manually via workflow_dispatch. Uses the existing repo secret
+# FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 (same secret the hosting
+# workflows use). No Bun install/build is needed for a rules-only deploy.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - firestore.rules
+      - firebase.json
+      - .github/workflows/firebase-firestore-rules.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install firebase-tools
+        run: npm install -g firebase-tools
+
+      - name: Write service-account file (from repo secret)
+        run: |
+          printf '%s' "${{ secrets.FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 }}" > "$HOME/firebase-service-account.json"
+          chmod 600 "$HOME/firebase-service-account.json"
+
+      - name: Deploy Firestore rules
+        run: |
+          # GOOGLE_APPLICATION_CREDENTIALS must point at the file written above.
+          export GOOGLE_APPLICATION_CREDENTIALS="$HOME/firebase-service-account.json"
+          firebase deploy --only firestore:rules --project metatrader5-513017
+
+      - name: Remove service-account file
+        if: always()
+        run: rm -f "$HOME/firebase-service-account.json"
