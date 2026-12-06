@@ -1,5 +1,4 @@
 export type ZoneKey = 'ALL' | 'EARTHWORK' | 'BRIDGE' | 'PLANT';
-export type PeriodBucket = 'FULL' | 'M1_2' | 'M3_4';
 export type PeriodMode = 'MONTHLY' | 'YEARLY';
 export type SidebarModule = 'HOME' | 'OVERVIEW' | 'CAPA' | 'APAR' | 'DOCS' | 'EMPLOYEES';
 export type CapaStatus = 'OPEN' | 'CLOSED';
@@ -56,20 +55,66 @@ export interface AparRecord {
   notes: string;
 }
 
-export interface ZoneStatsEntry {
+/** Kategori bahaya yang bisa dikelola pengguna (disimpan di Firestore settings). */
+export interface HazardCategory {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export interface HazardSlice {
+  id: string;
+  label: string;
+  color: string;
+  count: number;
+  percent: number;
+}
+
+/**
+ * Satu catatan man-hours bulanan per zona. Disimpan di
+ * users/{uid}/manhours/{zone}_{period}, mis. EARTHWORK_2026-11.
+ * `recordable` = jumlah kecelakaan recordable, `lti` = lost-time injury.
+ */
+export interface ManHoursRecord {
+  id: string;
+  zone: Exclude<ZoneKey, 'ALL'>;
+  period: string;
   manhours: number;
-  trir: number;
-  ltifr: number;
-  compliance: number;
-  months: string[];
-  tbm: number[];
+  recordable: number;
+  lti: number;
+  note: string;
+}
+
+export interface TrendSeries {
+  labels: string[];
   uc: number[];
   ua: number[];
   nm: number[];
-  hazards: number[];
 }
 
-export type BaseStatsMap = Record<ZoneKey, Record<PeriodBucket, ZoneStatsEntry>>;
+export interface ManHoursSummary {
+  manhours: number | null;
+  recordable: number;
+  lti: number;
+  trir: number | null;
+  ltifr: number | null;
+  hasData: boolean;
+}
+
+export interface SioCompliance {
+  rate: number | null;
+  withCerts: number;
+  compliant: number;
+}
+
+/** Semua angka beranda/grafik, dihitung dari data nyata yang sudah difilter. */
+export interface RealDashboardStats {
+  trend: TrendSeries;
+  manhours: ManHoursSummary;
+  compliance: SioCompliance;
+  hazardSlices: HazardSlice[];
+  totalFindings: number;
+}
 
 export interface CapaItem {
   id: string;
@@ -149,12 +194,6 @@ export interface EmployeeRecord {
   docs: EmployeeDocs;
   photo: string;
   certifications: EmployeeCertification[];
-}
-
-export interface AdminSession {
-  name: string;
-  role: string;
-  loginAt: string;
 }
 
 export interface ToastItem {
