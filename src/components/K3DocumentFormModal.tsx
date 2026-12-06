@@ -4,7 +4,7 @@ import {
   formatBase64DataUrlSize,
   getK3AttachmentMeta,
   K3_ATTACHMENT_ACCEPT,
-  K3_DOC_CATEGORY_META,
+  K3_DOC_CATEGORY_SUGGESTIONS,
   readK3AttachmentFile,
 } from '../data/initialData';
 import type { K3DocCategory, K3DocKind, K3DocumentRecord, ZoneKey } from '../types/hse';
@@ -31,8 +31,6 @@ interface K3DocumentFormModalProps {
   ) => Promise<void> | void;
   onNotify: (message: string, type?: 'success' | 'info' | 'error') => void;
 }
-
-const CATEGORIES: K3DocCategory[] = ['JSA', 'PTW', 'CHECKLIST', 'HIRADC', 'SOP', 'TBM'];
 
 const KIND_COPY: Record<
   K3DocKind,
@@ -74,7 +72,8 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
   onNotify,
 }) => {
   const [kind, setKind] = useState<K3DocKind>('TEMPLATE');
-  const [category, setCategory] = useState<K3DocCategory>('JSA');
+  // Jenis dokumen diisi manual (teks bebas); default kosong, bukan 'JSA'.
+  const [category, setCategory] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [fileName, setFileName] = useState('');
@@ -160,13 +159,18 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
       onNotify('Judul dokumen K3 wajib diisi.', 'error');
       return;
     }
+    const cleanCategory = category.trim();
+    if (!cleanCategory) {
+      onNotify('Jenis dokumen K3 wajib diisi.', 'error');
+      return;
+    }
 
     setSubmitting(true);
     try {
       if (isEditing && editingDoc && onUpdate) {
         await onUpdate(editingDoc.docNumber, {
           kind,
-          category,
+          category: cleanCategory,
           title: cleanTitle,
           description: description.trim(),
           fileName,
@@ -176,7 +180,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
         await onSubmit({
           docNumber: generateDocId(),
           kind,
-          category,
+          category: cleanCategory,
           title: cleanTitle,
           zone: currentZone,
           description: description.trim(),
@@ -251,18 +255,22 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
               <label htmlFor="k3doc-category" className="block text-xs font-medium text-ink-2 mb-1.5">
                 Jenis Dokumen K3
               </label>
-              <select
+              <input
                 id="k3doc-category"
+                type="text"
+                required
+                maxLength={50}
+                list="k3doc-category-suggestions"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as K3DocCategory)}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Contoh: Laporan Bulanan K3, JSA, atau Izin Kerja"
                 className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {K3_DOC_CATEGORY_META[cat].label}
-                  </option>
+              />
+              <datalist id="k3doc-category-suggestions">
+                {K3_DOC_CATEGORY_SUGGESTIONS.map((suggestion) => (
+                  <option key={suggestion} value={suggestion} />
                 ))}
-              </select>
+              </datalist>
             </div>
 
             <div className="sm:col-span-2">
