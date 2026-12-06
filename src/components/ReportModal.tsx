@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
-import { compressImageFile, resolveZoneGroup, zoneLabels } from '../data/initialData';
-import type { CapaItem, ZoneKey } from '../types/hse';
+import { compressImageFile, getTodayIsoDate, resolveZoneGroup, zoneLabels } from '../data/initialData';
+import type { CapaItem, HazardCategory, ZoneKey } from '../types/hse';
 
 interface ReportModalProps {
   isOpen: boolean;
   currentZone: ZoneKey;
   nextIdNumber: number;
+  hazardCategories: HazardCategory[];
   onClose: () => void;
   onSubmit: (entry: CapaItem, hasPhoto: boolean) => void;
   onNotify: (message: string, type?: 'success' | 'info' | 'error') => void;
@@ -16,11 +17,13 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   isOpen,
   currentZone,
   nextIdNumber,
+  hazardCategories,
   onClose,
   onSubmit,
   onNotify,
 }) => {
   const [site, setSite] = useState('');
+  const [dateIso, setDateIso] = useState(getTodayIsoDate());
   const [type, setType] = useState<'Unsafe Condition' | 'Unsafe Act' | 'Near Miss'>(
     'Unsafe Condition'
   );
@@ -38,8 +41,10 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSite(currentZone !== 'ALL' ? zoneLabels[currentZone] || '' : '');
+      setDateIso(getTodayIsoDate());
     } else {
       setSite('');
+      setDateIso(getTodayIsoDate());
       setType('Unsafe Condition');
       setHazard('');
       setPic('');
@@ -93,14 +98,11 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     const rawZone = site.trim();
     const zoneGroup = resolveZoneGroup(rawZone);
     const newId = `DMT-HSE-${String(nextIdNumber).padStart(2, '0')}`;
-    const today = new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-    });
 
     const newEntry: CapaItem = {
       id: newId,
-      date: today,
+      // Tanggal ISO nyata — dipakai filter periode & grafik tren.
+      date: /^\d{4}-\d{2}-\d{2}$/.test(dateIso) ? dateIso : getTodayIsoDate(),
       zone: zoneGroup,
       zoneLabel: rawZone,
       type,
@@ -200,6 +202,26 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             </div>
           </div>
 
+          <div>
+            <label
+              htmlFor="inp-date"
+              className="block text-xs font-medium text-[#453E36] mb-1.5"
+            >
+              Tanggal Temuan
+            </label>
+            <input
+              type="date"
+              id="inp-date"
+              required
+              value={dateIso}
+              onChange={(e) => setDateIso(e.target.value)}
+              className="w-full bg-[#F6F1E7] focus:bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3.5 py-2.5 text-sm text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E]"
+            />
+            <p className="text-[11px] text-[#6E665C] mt-1">
+              Tanggal ini menentukan periode &amp; grafik tren temuan.
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
@@ -220,11 +242,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 className="w-full bg-[#F6F1E7] focus:bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3.5 py-2.5 text-sm text-[#28221B] placeholder:text-[#8A8172] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E]"
               />
               <datalist id="hazard-suggestions">
-                <option value="Alat Berat & Lalu Lintas Proyek" />
-                <option value="Pekerjaan Ketinggian & Perancah" />
-                <option value="Galian Tanah & Lereng Timbunan" />
-                <option value="Lifting & Rigging (Crane)" />
-                <option value="Kelistrikan & Batching Plant" />
+                {hazardCategories.map((category) => (
+                  <option key={category.id} value={category.label} />
+                ))}
               </datalist>
             </div>
             <div>
