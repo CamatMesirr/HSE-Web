@@ -22,7 +22,6 @@ import {
   PanelLeft,
   PanelLeftClose,
   Plus,
-  RotateCcw,
   ShieldCheck,
   Truck,
   UserPlus,
@@ -51,11 +50,9 @@ import {
   computeAparHealth,
   formatMonthLabel,
   LOCAL_STORAGE_KEYS,
-  zoneLabels,
 } from './data/initialData';
 import { auth } from './lib/firebase';
 import {
-  clearWorkspaceInFirestore,
   createAparInFirestore,
   createCapaInFirestore,
   createEmployeeInFirestore,
@@ -151,7 +148,6 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [fatalError, setFatalError] = useState<Error | null>(null);
-  const [isResetting, setIsResetting] = useState(false);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   const isReadOnly = isGuest || !user;
@@ -188,7 +184,9 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem(LOCAL_STORAGE_KEYS.SIDEBAR_COLLAPSED) === '1'
   );
-  const [currentZone, setCurrentZone] = useState<ZoneKey>('ALL');
+  // Dashboard ini mencakup seluruh proyek tol — tidak ada filter zona.
+  // Zona internal selalu 'ALL' di semua pemakaian di bawah.
+  const currentZone: ZoneKey = 'ALL';
   const [periodMode, setPeriodMode] = useState<PeriodMode>('MONTHLY');
   const [currentPeriod, setCurrentPeriod] = useState('2026-11');
   const [currentYear, setCurrentYear] = useState('2026');
@@ -549,7 +547,6 @@ export default function App() {
     setEmployeesData([]);
     setManHoursRecords([]);
     setHazardCategories([...DEFAULT_HAZARD_CATEGORIES]);
-    setCurrentZone('ALL');
     setPeriodMode('MONTHLY');
     setCurrentPeriod('2026-11');
     setCurrentYear('2026');
@@ -588,47 +585,6 @@ export default function App() {
       showToast('Anda telah keluar dari HSE Workspace.', 'info');
     } catch {
       showToast('Gagal keluar dari sesi akun.', 'error');
-    }
-  };
-
-  const handleClearWorkspace = async () => {
-    if (isReadOnly || !user || isResetting) return;
-    if (
-      !window.confirm(
-        'Kosongkan SEMUA data di ruang kerja ini (temuan CAPA, APAR, dokumen K3, karyawan, man-hours, dan kategori bahaya)? Tindakan ini tidak bisa dibatalkan.'
-      )
-    ) {
-      return;
-    }
-    setIsResetting(true);
-    try {
-      await clearWorkspaceInFirestore(
-        user.uid,
-        capaItems.map((c) => c.id),
-        employeesData.map((e) => e.nrp),
-        aparItems.map((a) => a.code),
-        k3Docs.map((d) => d.docNumber),
-        manHoursRecords.map((r) => r.id)
-      );
-      setHazardCategories([...DEFAULT_HAZARD_CATEGORIES]);
-      try {
-        localStorage.removeItem(LOCAL_STORAGE_KEYS.MAN_HOURS);
-      } catch {
-        // Abaikan kegagalan hapus localStorage.
-      }
-      setCurrentZone('ALL');
-      setPeriodMode('MONTHLY');
-      setCurrentPeriod('2026-11');
-      setCurrentYear('2026');
-      setCurrentCapaFilter('ALL');
-      showToast(
-        'Semua data di ruang kerja telah dihapus. Isi kembali dengan data nyata lewat tombol tambah.',
-        'info'
-      );
-    } catch (err) {
-      setFatalError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setIsResetting(false);
     }
   };
 
@@ -1178,8 +1134,6 @@ export default function App() {
               <FilterBar
                 idPrefix="side-"
                 layout="vertical"
-                currentZone={currentZone}
-                onZoneChange={setCurrentZone}
                 periodMode={periodMode}
                 onPeriodModeChange={setPeriodMode}
                 currentPeriod={currentPeriod}
@@ -1350,7 +1304,7 @@ export default function App() {
                       HSE Departemen PT. DMT
                     </h1>
                     <p className="hidden sm:block text-xs text-muted truncate">
-                      {zoneLabels[currentZone]} —{' '}
+                      Seluruh Proyek Tol —{' '}
                       {periodMode === 'YEARLY'
                         ? `Rekap Tahun ${currentYear}`
                         : formatMonthLabel(currentPeriod)}
@@ -1407,7 +1361,7 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-muted">
                   Menampilkan data K3 untuk{' '}
-                  <strong className="font-medium text-ink">{zoneLabels[currentZone]}</strong>{' '}
+                  <strong className="font-medium text-ink">Seluruh Proyek Tol</strong>{' '}
                   —{' '}
                   {periodMode === 'YEARLY' ? (
                     <strong className="font-medium text-ink">
@@ -1419,21 +1373,11 @@ export default function App() {
                     </strong>
                   )}
                 </p>
-                {isReadOnly ? (
+                {isReadOnly && (
                   <span className="inline-flex items-center gap-1.5 text-xs text-muted">
                     <Eye className="w-3.5 h-3.5" />
                     <span>Mode Tamu — hanya lihat</span>
                   </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleClearWorkspace}
-                    disabled={isResetting}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-danger transition cursor-pointer whitespace-nowrap disabled:opacity-50"
-                  >
-                    <RotateCcw className={`w-3.5 h-3.5 ${isResetting ? 'animate-spin' : ''}`} />
-                    <span>{isResetting ? 'Menghapus...' : 'Kosongkan semua data'}</span>
-                  </button>
                 )}
               </div>
 
@@ -1443,8 +1387,6 @@ export default function App() {
                   <FilterBar
                     idPrefix="home-"
                     layout="horizontal"
-                    currentZone={currentZone}
-                    onZoneChange={setCurrentZone}
                     periodMode={periodMode}
                     onPeriodModeChange={setPeriodMode}
                     currentPeriod={currentPeriod}
@@ -1758,7 +1700,6 @@ export default function App() {
       {!isReadOnly && (
         <ReportModal
           isOpen={reportModalOpen}
-          currentZone={currentZone}
           nextIdNumber={nextCapaNumber}
           hazardCategories={hazardCategories}
           onClose={() => setReportModalOpen(false)}
@@ -1770,7 +1711,6 @@ export default function App() {
       {!isReadOnly && (
         <AparFormModal
           isOpen={aparFormOpen}
-          currentZone={currentZone}
           defaultInspector={user ? formatAccountDisplayName(user) : 'Tim HSE PT. DMT'}
           nextSequenceNumber={nextAparNumber}
           onClose={() => setAparFormOpen(false)}
