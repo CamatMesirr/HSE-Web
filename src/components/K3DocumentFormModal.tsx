@@ -184,30 +184,28 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#28221B]/45 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-ink/45 flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="k3doc-form-title"
     >
       <div
-        className="bg-paper-2 rounded-[14px] border border-[#DDD5C2] shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
+        className="bg-paper-2 rounded-xl border border-rule shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[#EDE6D6] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[10px] bg-[#FBE3C8] text-[#7A4A12] flex items-center justify-center shrink-0">
-              <FilePlus2 className="w-5 h-5" />
-            </div>
+            <FilePlus2 className="w-5 h-5 text-accent-deep shrink-0" />
             <div>
               <h3
                 id="k3doc-form-title"
-                className="font-display text-base font-semibold text-[#28221B]"
+                className="text-base font-semibold text-ink"
               >
                 Tambah Dokumen K3 Baru
               </h3>
-              <p className="text-xs text-[#6E665C]">
+              <p className="text-xs text-muted">
                 Catat JSA, Izin Kerja (PTW), Checklist, HIRADC, SOP, atau TBM proyek PT. DMT
               </p>
             </div>
@@ -215,7 +213,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-md text-[#6E665C] hover:bg-[#EDE6D6] hover:text-[#28221B] transition cursor-pointer"
+            className="p-2 rounded-md text-muted hover:bg-paper-3 hover:text-ink transition cursor-pointer"
             aria-label="Tutup form"
           >
             <X className="w-4 h-4" />
@@ -228,7 +226,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
             <div className="sm:col-span-1">
               <label
                 htmlFor="k3doc-category"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Kategori Dokumen
               </label>
@@ -236,7 +234,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 id="k3doc-category"
                 value={category}
                 onChange={(e) => handleCategoryChange(e.target.value as K3DocCategory)}
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -249,7 +247,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
             <div>
               <label
                 htmlFor="k3doc-number"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Nomor Dokumen
               </label>
@@ -261,14 +259,14 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 value={docNumber}
                 onChange={(e) => setDocNumber(e.target.value)}
                 placeholder="JSA-DMT-003"
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs font-mono text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs font-mono text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div>
               <label
                 htmlFor="k3doc-revision"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Revisi &amp; Status
               </label>
@@ -280,13 +278,13 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                   value={revision}
                   onChange={(e) => setRevision(e.target.value)}
                   placeholder="Rev. 00"
-                  className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-2.5 py-2 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                  className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-2.5 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
                 <select
                   aria-label="Status Dokumen"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as K3DocStatus)}
-                  className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-2 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                  className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-2 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
                 >
                   <option value="ACTIVE">Aktif</option>
                   <option value="REVIEW">Review</option>
@@ -299,7 +297,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
           <div>
             <label
               htmlFor="k3doc-title"
-              className="block text-xs font-medium text-[#453E36] mb-1.5"
+              className="block text-xs font-medium text-ink-2 mb-1.5"
             >
               Judul Dokumen K3
             </label>
@@ -311,7 +309,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Izin Kerja Ketinggian Pemasangan Guardrail Jembatan STA 15+800"
-              className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3.5 py-2.5 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+              className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </div>
 
@@ -319,7 +317,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
             <div>
               <label
                 htmlFor="k3doc-zone"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Zona Proyek
               </label>
@@ -327,7 +325,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 id="k3doc-zone"
                 value={zone}
                 onChange={(e) => setZone(e.target.value as ZoneKey)}
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               >
                 <option value="ALL">Seluruh Ruas Proyek Tol</option>
                 <option value="EARTHWORK">STA 12+400 – Earthwork</option>
@@ -339,7 +337,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
             <div>
               <label
                 htmlFor="k3doc-location"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Lokasi Kerja / STA Spesifik
               </label>
@@ -350,7 +348,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 value={workLocation}
                 onChange={(e) => setWorkLocation(e.target.value)}
                 placeholder="Contoh: Pier Head P15 – STA 15+850"
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
           </div>
@@ -359,7 +357,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
             <div>
               <label
                 htmlFor="k3doc-issue"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Tanggal Terbit
               </label>
@@ -369,14 +367,14 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 required
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div>
               <label
                 htmlFor="k3doc-valid"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Berlaku Sampai (Opsional)
               </label>
@@ -385,7 +383,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 type="date"
                 value={validUntil}
                 onChange={(e) => setValidUntil(e.target.value)}
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
           </div>
@@ -394,7 +392,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
             <div>
               <label
                 htmlFor="k3doc-prepared"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Disusun Oleh
               </label>
@@ -406,14 +404,14 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 value={preparedBy}
                 onChange={(e) => setPreparedBy(e.target.value)}
                 placeholder="Nama penyusun / pelaksana"
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div>
               <label
                 htmlFor="k3doc-approved"
-                className="block text-xs font-medium text-[#453E36] mb-1.5"
+                className="block text-xs font-medium text-ink-2 mb-1.5"
               >
                 Disahkan / Diperiksa Oleh
               </label>
@@ -424,7 +422,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 value={approvedBy}
                 onChange={(e) => setApprovedBy(e.target.value)}
                 placeholder="Contoh: Ir. Hendra Kusuma, M.T."
-                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3 py-2 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
           </div>
@@ -432,7 +430,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
           <div>
             <label
               htmlFor="k3doc-summary"
-              className="block text-xs font-medium text-[#453E36] mb-1.5"
+              className="block text-xs font-medium text-ink-2 mb-1.5"
             >
               Ringkasan Lingkup Pekerjaan, Potensi Bahaya &amp; APD Wajib
             </label>
@@ -443,14 +441,14 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="Jelaskan lingkup pekerjaan, bahaya utama, dan APD wajib yang harus digunakan..."
-              className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3.5 py-2.5 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 resize-none"
+              className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20 resize-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="k3doc-controls"
-              className="block text-xs font-medium text-[#453E36] mb-1.5"
+              className="block text-xs font-medium text-ink-2 mb-1.5"
             >
               Poin Pengendalian Bahaya / Item Checklist (1 poin per baris, maks. 10)
             </label>
@@ -462,37 +460,37 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
               placeholder={
                 'Pastikan full body harness terpasang ke lifeline\nPasang barikade radius 10m di bawah area kerja\nSiagakan APAR 9 kg & kotak P3K di lokasi'
               }
-              className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] rounded-[10px] px-3.5 py-2.5 text-xs text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+              className="w-full bg-paper border border-rule focus:bg-paper-2 focus:border-accent rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </div>
 
           {/* File Attachment Upload (Drag & Drop + Browse) */}
-          <div className="pt-2 border-t border-[#EDE6D6]">
-            <label className="block text-xs font-medium text-[#453E36] mb-2">
+          <div className="pt-2 border-t border-paper-3">
+            <label className="block text-xs font-medium text-ink-2 mb-2">
               Upload Berkas Dokumen K3 (PDF, Word, Excel, CSV/TXT maks. 500 KB — Foto Scan JPG/PNG)
             </label>
             {fileName && attachmentMeta ? (
-              <div className="bg-[#F6F1E7] border border-[#DDD5C2] rounded-[10px] p-3.5 space-y-3">
+              <div className="bg-paper border border-rule rounded-xl p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0 text-xs text-[#28221B]">
+                  <div className="flex items-center gap-2.5 min-w-0 text-xs text-ink">
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold tracking-normal shrink-0 ${attachmentMeta.toneClass}`}
+                      className={`px-2 py-0.5 rounded-md text-xs font-semibold tracking-normal shrink-0 ${attachmentMeta.toneClass}`}
                     >
                       {attachmentMeta.badge}
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-medium flex items-center gap-1">
-                        <Paperclip className="w-3.5 h-3.5 text-[#7A4A12] shrink-0" />
+                        <Paperclip className="w-3.5 h-3.5 text-accent-deep shrink-0" />
                         <span className="truncate">{fileName}</span>
                       </p>
-                      <p className="text-[11px] text-[#6E665C] tabular-nums">
+                      <p className="text-xs text-muted tabular-nums">
                         {attachmentSize || 'Siap diunggah ke Cloud Firestore'}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0 text-xs">
-                    <label className="inline-flex items-center gap-1 font-medium text-[#7A4A12] hover:underline cursor-pointer">
+                    <label className="inline-flex items-center gap-1 font-medium text-accent-deep hover:underline cursor-pointer">
                       <FileText className="w-3.5 h-3.5" />
                       <span>Ganti</span>
                       <input
@@ -509,7 +507,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                         setFileName('');
                         setFileData('');
                       }}
-                      className="inline-flex items-center gap-1 font-medium text-[#9E2B1E] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-medium text-danger hover:underline cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Hapus</span>
@@ -518,7 +516,7 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 </div>
 
                 {attachmentMeta.kind === 'image' && fileData && (
-                  <div className="rounded-[10px] border border-[#DDD5C2] overflow-hidden bg-paper-2">
+                  <div className="rounded-xl border border-rule overflow-hidden bg-paper-2">
                     <img
                       src={fileData}
                       alt={fileName}
@@ -535,26 +533,24 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center gap-1.5 border border-dashed rounded-[10px] px-4 py-5 text-center transition cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-1.5 border border-dashed rounded-xl px-4 py-5 text-center transition cursor-pointer ${
                   isDragging
-                    ? 'border-[#DF7A2E] bg-[#FBE3C8]/60 text-[#7A4A12]'
-                    : 'border-[#C9BFA9] hover:border-[#DF7A2E] bg-[#F6F1E7] hover:bg-[#FBE3C8]/30 text-[#6E665C]'
+                    ? 'border-accent bg-accent-soft/60 text-accent-deep'
+                    : 'border-rule-strong hover:border-accent bg-paper hover:bg-accent-soft/30 text-muted'
                 }`}
               >
                 {uploadingFile ? (
-                  <div className="inline-flex items-center gap-2 text-xs font-medium text-[#7A4A12]">
+                  <div className="inline-flex items-center gap-2 text-xs font-medium text-accent-deep">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Memproses &amp; mengompresi berkas...</span>
                   </div>
                 ) : (
                   <>
-                    <div className="w-8 h-8 rounded-md bg-paper-2 border border-[#DDD5C2] text-[#7A4A12] flex items-center justify-center">
-                      <Upload className="w-4 h-4" />
-                    </div>
-                    <p className="text-xs font-medium text-[#28221B]">
+                    <Upload className="w-4 h-4 text-accent-deep" />
+                    <p className="text-xs font-medium text-ink">
                       Klik untuk pilih file atau tarik &amp; lepas ke area ini
                     </p>
-                    <p className="text-[11px] text-[#6E665C]">
+                    <p className="text-xs text-muted">
                       Mendukung PDF, Word (.doc/.docx), Excel (.xls/.xlsx), CSV/TXT &amp; Foto Scan
                       (JPG/PNG)
                     </p>
@@ -572,18 +568,18 @@ export const K3DocumentFormModal: React.FC<K3DocumentFormModalProps> = ({
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-[#EDE6D6] flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-paper-3 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-md text-xs font-medium text-[#6E665C] hover:bg-[#EDE6D6] transition cursor-pointer"
+              className="px-4 py-2 rounded-md text-xs font-medium text-muted hover:bg-paper-3 transition cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting || uploadingFile}
-              className="inline-flex items-center gap-2 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-5 py-2 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-5 py-2 rounded-md text-xs font-medium transition cursor-pointer disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{submitting ? 'Menyimpan...' : 'Simpan Dokumen K3'}</span>
