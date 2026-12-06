@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, Eye, FileText, X } from 'lucide-react';
 import { formatDateId, shortZoneNames } from '../data/initialData';
 import type { EmployeeRecord } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface EmployeeDetailModalProps {
   employee: EmployeeRecord | null;
@@ -95,16 +96,15 @@ export const EmployeeDetailModal: React.FC<EmployeeDetailModalProps> = ({
   };
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={!!employee}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-2xl w-full overflow-hidden max-h-[90vh] flex flex-col"
+      labelledBy="emp-detail-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="emp-detail-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-2xl w-full overflow-hidden max-h-[90vh] flex flex-col">
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
             <img
@@ -409,7 +409,6 @@ export const EmployeeDetailModal: React.FC<EmployeeDetailModalProps> = ({
             Tutup Profil
           </button>
         </div>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
