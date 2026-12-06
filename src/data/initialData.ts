@@ -103,7 +103,7 @@ export function getInitials(fullName: string): string {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-export function buildEmployeeAvatarSvg(initials: string, bgHex = '#2F7A4A'): string {
+export function buildEmployeeAvatarSvg(initials: string, bgHex = '#1D4ED8'): string {
   const safeInitials = initials.replace(/[<>&"']/g, '').slice(0, 3).toUpperCase();
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
@@ -120,9 +120,9 @@ export const FALLBACK_NO_PHOTO_SVG =
   'data:image/svg+xml;charset=utf-8,' +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260">
-      <rect width="400" height="260" fill="#F1F5F9"/>
-      <text x="200" y="126" font-family="sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#8A8172">Tidak ada foto temuan terlampir</text>
-      <text x="200" y="146" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#A39A89">PT. Daya Mulia Turangga • HSE Log</text>
+      <rect width="400" height="260" fill="#E9EBE7"/>
+      <text x="200" y="126" font-family="sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#5A625C">Tidak ada foto temuan terlampir</text>
+      <text x="200" y="146" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#5A625C">PT. Daya Mulia Turangga • HSE Log</text>
     </svg>`
   );
 
@@ -230,21 +230,21 @@ export function getK3AttachmentMeta(
 ): { badge: string; toneClass: string; kind: 'image' | 'pdf' | 'office' | 'text' } {
   const lower = (fileName || '').toLowerCase();
   if (fileData.startsWith('data:image/') || /\.(jpg|jpeg|png|webp)$/.test(lower)) {
-    return { badge: 'GAMBAR', toneClass: 'bg-[#FBE3C8] text-[#7A4A12]', kind: 'image' };
+    return { badge: 'GAMBAR', toneClass: 'bg-accent-soft text-accent-deep', kind: 'image' };
   }
   if (fileData.startsWith('data:application/pdf') || lower.endsWith('.pdf')) {
-    return { badge: 'PDF', toneClass: 'bg-[#F7E4D9] text-[#9E2B1E]', kind: 'pdf' };
+    return { badge: 'PDF', toneClass: 'bg-danger-soft text-danger', kind: 'pdf' };
   }
   if (lower.endsWith('.docx') || lower.endsWith('.doc') || fileData.includes('word')) {
-    return { badge: 'WORD', toneClass: 'bg-[#FBE3C8] text-[#7A4A12]', kind: 'office' };
+    return { badge: 'WORD', toneClass: 'bg-accent-soft text-accent-deep', kind: 'office' };
   }
   if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || fileData.includes('excel') || fileData.includes('spreadsheet')) {
-    return { badge: 'EXCEL', toneClass: 'bg-[#DDEBD9] text-[#2F7A4A]', kind: 'office' };
+    return { badge: 'EXCEL', toneClass: 'bg-green-soft text-green', kind: 'office' };
   }
   if (lower.endsWith('.csv') || fileData.startsWith('data:text/csv')) {
-    return { badge: 'CSV', toneClass: 'bg-[#DDEBD9] text-[#2F7A4A]', kind: 'text' };
+    return { badge: 'CSV', toneClass: 'bg-green-soft text-green', kind: 'text' };
   }
-  return { badge: 'DOKUMEN', toneClass: 'bg-[#EDE6D6] text-[#453E36]', kind: 'text' };
+  return { badge: 'DOKUMEN', toneClass: 'bg-paper-3 text-ink-2', kind: 'text' };
 }
 
 export function dataUrlToBlobUrl(dataUrl: string): string | null {
