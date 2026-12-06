@@ -13,8 +13,7 @@ import {
   PointElement,
   Tooltip,
 } from 'chart.js';
-import { HAZARD_FULL_LABELS, HAZARD_LABELS } from '../data/initialData';
-import type { ZoneStatsEntry } from '../types/hse';
+import type { HazardSlice, TrendSeries } from '../types/hse';
 
 Chart.register(
   BarController,
@@ -31,28 +30,38 @@ Chart.register(
 );
 
 interface ChartsSectionProps {
-  stats: ZoneStatsEntry;
+  trend: TrendSeries;
+  hazardSlices: HazardSlice[];
+  periodLabel: string;
   visible: boolean;
+  isReadOnly?: boolean;
+  onManageHazards?: () => void;
 }
 
-// Balanced Google Material 3 Data Visualization Palette
-const HAZARD_COLORS = ['#DF7A2E', '#B07A1A', '#2F7A4A', '#DF7A2E', '#8A8172'];
-const HAZARD_DOT_CLASSES = [
-  'bg-[#DF7A2E]',
-  'bg-[#B07A1A]',
-  'bg-[#2F7A4A]',
-  'bg-[#DF7A2E]',
-  'bg-[#8A8172]',
+const TREND_DATASETS = [
+  { label: 'Unsafe Condition', color: '#B07A1A' },
+  { label: 'Unsafe Act', color: '#2F7A4A' },
+  { label: 'Near Miss', color: '#A39A89' },
 ];
 
-export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) => {
+export const ChartsSection: React.FC<ChartsSectionProps> = ({
+  trend,
+  hazardSlices,
+  periodLabel,
+  visible,
+  isReadOnly = false,
+  onManageHazards,
+}) => {
   const [trendChartType, setTrendChartType] = useState<'bar' | 'line'>('bar');
   const trendCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hazardCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const trendChartRef = useRef<Chart | null>(null);
   const hazardChartRef = useRef<Chart | null>(null);
 
+  const totalFindings = hazardSlices.reduce((sum, slice) => sum + slice.count, 0);
+
   useEffect(() => {
+    if (!visible) return;
     const canvas = trendCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -70,61 +79,20 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) 
     trendChartRef.current = new Chart(ctx, {
       type: trendChartType,
       data: {
-        labels: stats.months,
-        datasets: [
-          {
-            label: 'TBM & Safety Patrol',
-            data: stats.tbm,
-            backgroundColor: '#DF7A2E',
-            borderColor: '#DF7A2E',
-            borderRadius: isLine ? 0 : 8,
-            barPercentage: 0.7,
-            categoryPercentage: 0.68,
-            fill: false,
-            tension: 0.3,
-            pointRadius: isLine ? 4 : 0,
-            pointHoverRadius: isLine ? 6 : 0,
-          },
-          {
-            label: 'Unsafe Condition',
-            data: stats.uc,
-            backgroundColor: '#B07A1A',
-            borderColor: '#B07A1A',
-            borderRadius: isLine ? 0 : 8,
-            barPercentage: 0.7,
-            categoryPercentage: 0.68,
-            fill: false,
-            tension: 0.3,
-            pointRadius: isLine ? 4 : 0,
-            pointHoverRadius: isLine ? 6 : 0,
-          },
-          {
-            label: 'Unsafe Act',
-            data: stats.ua,
-            backgroundColor: '#2F7A4A',
-            borderColor: '#2F7A4A',
-            borderRadius: isLine ? 0 : 8,
-            barPercentage: 0.7,
-            categoryPercentage: 0.68,
-            fill: false,
-            tension: 0.3,
-            pointRadius: isLine ? 4 : 0,
-            pointHoverRadius: isLine ? 6 : 0,
-          },
-          {
-            label: 'Near Miss',
-            data: stats.nm,
-            backgroundColor: '#A39A89',
-            borderColor: '#A39A89',
-            borderRadius: isLine ? 0 : 8,
-            barPercentage: 0.7,
-            categoryPercentage: 0.68,
-            fill: false,
-            tension: 0.3,
-            pointRadius: isLine ? 4 : 0,
-            pointHoverRadius: isLine ? 6 : 0,
-          },
-        ],
+        labels: trend.labels,
+        datasets: TREND_DATASETS.map((set, idx) => ({
+          label: set.label,
+          data: idx === 0 ? trend.uc : idx === 1 ? trend.ua : trend.nm,
+          backgroundColor: set.color,
+          borderColor: set.color,
+          borderRadius: isLine ? 0 : 8,
+          barPercentage: 0.7,
+          categoryPercentage: 0.68,
+          fill: false,
+          tension: 0.3,
+          pointRadius: isLine ? 4 : 0,
+          pointHoverRadius: isLine ? 6 : 0,
+        })),
       },
       options: {
         responsive: true,
@@ -172,22 +140,28 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) 
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trendChartType]);
+  }, [visible, trendChartType]);
 
   useEffect(() => {
+    if (!visible) return;
     const canvas = hazardCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    if (hazardChartRef.current) {
+      hazardChartRef.current.destroy();
+      hazardChartRef.current = null;
+    }
+
     hazardChartRef.current = new Chart(ctx, {
       type: 'doughnut',
       data: {
-        labels: HAZARD_FULL_LABELS,
+        labels: hazardSlices.map((slice) => slice.label),
         datasets: [
           {
-            data: stats.hazards,
-            backgroundColor: HAZARD_COLORS,
+            data: hazardSlices.map((slice) => slice.count),
+            backgroundColor: hazardSlices.map((slice) => slice.color),
             borderWidth: 3,
             borderColor: '#FDFBF6',
             hoverOffset: 4,
@@ -206,7 +180,9 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) 
             cornerRadius: 12,
             callbacks: {
               label(context) {
-                return ` ${context.label}: ${context.parsed}%`;
+                const slice = hazardSlices[context.dataIndex];
+                if (!slice) return '';
+                return ` ${slice.label}: ${slice.count} temuan (${slice.percent}%)`;
               },
             },
           },
@@ -221,22 +197,25 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) 
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [visible]);
 
   useEffect(() => {
     if (trendChartRef.current) {
-      trendChartRef.current.data.labels = stats.months;
-      trendChartRef.current.data.datasets[0].data = stats.tbm;
-      trendChartRef.current.data.datasets[1].data = stats.uc;
-      trendChartRef.current.data.datasets[2].data = stats.ua;
-      trendChartRef.current.data.datasets[3].data = stats.nm;
+      trendChartRef.current.data.labels = trend.labels;
+      trendChartRef.current.data.datasets[0].data = trend.uc;
+      trendChartRef.current.data.datasets[1].data = trend.ua;
+      trendChartRef.current.data.datasets[2].data = trend.nm;
       trendChartRef.current.update();
     }
     if (hazardChartRef.current) {
-      hazardChartRef.current.data.datasets[0].data = stats.hazards;
+      hazardChartRef.current.data.labels = hazardSlices.map((slice) => slice.label);
+      hazardChartRef.current.data.datasets[0].data = hazardSlices.map((slice) => slice.count);
+      hazardChartRef.current.data.datasets[0].backgroundColor = hazardSlices.map(
+        (slice) => slice.color
+      );
       hazardChartRef.current.update();
     }
-  }, [stats]);
+  }, [trend, hazardSlices]);
 
   useEffect(() => {
     if (!visible) return;
@@ -251,24 +230,28 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) 
 
   return (
     <section
-      aria-label="Visualisasi Tren & Kategori Bahaya Proyek Tol"
+      aria-label="Visualisasi Temuan Lapangan & Kategori Bahaya Proyek Tol"
       className="grid grid-cols-1 lg:grid-cols-12 gap-5"
     >
-      {/* Grafik 1 */}
+      {/* Grafik 1: hanya temuan lapangan */}
       <div className="lg:col-span-7 bg-paper-2 rounded-[14px] p-6 border border-[#DDD5C2] flex flex-col">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
           <div>
             <h2 className="font-display text-base font-semibold text-[#28221B]">
-              Aktivitas Preventif &amp; Temuan Lapangan
+              Temuan Lapangan
             </h2>
             <p className="text-xs text-[#6E665C] mt-0.5">
-              Perbandingan TBM/Patrol terhadap Unsafe Condition, Unsafe Act &amp; Near Miss
+              Unsafe Condition, Unsafe Act &amp; Near Miss — {periodLabel}
+              {totalFindings === 0
+                ? ' — belum ada temuan pada periode ini'
+                : ` — ${totalFindings} temuan`}
             </p>
           </div>
           <div className="inline-flex bg-[#EDE6D6] p-1 rounded-md self-start shrink-0">
             <button
               type="button"
               onClick={() => setTrendChartType('bar')}
+              aria-pressed={trendChartType === 'bar'}
               className={`px-3.5 py-1 text-xs font-medium rounded-md transition duration-150 cursor-pointer whitespace-nowrap ${
                 trendChartType === 'bar'
                   ? 'bg-paper-2 text-[#7A4A12] shadow-[0_1px_2px_rgba(40,34,27,0.12)]'
@@ -280,6 +263,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) 
             <button
               type="button"
               onClick={() => setTrendChartType('line')}
+              aria-pressed={trendChartType === 'line'}
               className={`px-3.5 py-1 text-xs font-medium rounded-md transition duration-150 cursor-pointer whitespace-nowrap ${
                 trendChartType === 'line'
                   ? 'bg-paper-2 text-[#7A4A12] shadow-[0_1px_2px_rgba(40,34,27,0.12)]'
@@ -295,28 +279,54 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ stats, visible }) 
         </div>
       </div>
 
-      {/* Grafik 2 */}
+      {/* Grafik 2: distribusi kategori bahaya dari CAPA nyata */}
       <div className="lg:col-span-5 bg-paper-2 rounded-[14px] p-6 border border-[#DDD5C2] flex flex-col">
-        <div className="mb-4">
-          <h2 className="font-display text-base font-semibold text-[#28221B]">
-            Distribusi Kategori Bahaya
-          </h2>
-          <p className="text-xs text-[#6E665C] mt-0.5">
-            Klasifikasi potensi bahaya konstruksi tol PT. DMT
-          </p>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#28221B]">
+              Distribusi Kategori Bahaya
+            </h2>
+            <p className="text-xs text-[#6E665C] mt-0.5">
+              Dihitung dari temuan CAPA nyata — {periodLabel}
+            </p>
+          </div>
+          {!isReadOnly && onManageHazards && (
+            <button
+              type="button"
+              onClick={onManageHazards}
+              className="shrink-0 px-3 py-1.5 rounded-md text-xs font-medium text-[#7A4A12] bg-[#FBE3C8] hover:bg-[#F6ECD2] transition cursor-pointer whitespace-nowrap"
+            >
+              Kelola Kategori
+            </button>
+          )}
         </div>
-        <div className="relative h-[200px] w-full flex items-center justify-center my-auto">
-          <canvas ref={hazardCanvasRef} />
-        </div>
+        {totalFindings === 0 ? (
+          <div className="relative min-h-[200px] w-full flex flex-col items-center justify-center text-center my-auto px-4">
+            <p className="text-xs font-medium text-[#28221B]">
+              Belum ada temuan pada periode ini
+            </p>
+            <p className="text-xs text-[#6E665C] mt-1 leading-relaxed">
+              Catat temuan CAPA terlebih dahulu — diagram terisi otomatis dari
+              kategori bahaya temuan tersebut.
+            </p>
+          </div>
+        ) : (
+          <div className="relative h-[200px] w-full flex items-center justify-center my-auto">
+            <canvas ref={hazardCanvasRef} />
+          </div>
+        )}
         <div className="mt-4 pt-4 border-t border-[#EDE6D6] grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
-          {HAZARD_LABELS.map((label, idx) => (
-            <div key={label} className="flex items-center justify-between py-0.5">
+          {hazardSlices.map((slice) => (
+            <div key={slice.id} className="flex items-center justify-between py-0.5">
               <span className="flex items-center gap-2 text-[#6E665C] truncate">
-                <span className={`w-2.5 h-2.5 rounded-md shrink-0 ${HAZARD_DOT_CLASSES[idx]}`} />
-                <span className="truncate">{label}</span>
+                <span
+                  className="w-2.5 h-2.5 rounded-md shrink-0"
+                  style={{ backgroundColor: slice.color }}
+                />
+                <span className="truncate">{slice.label}</span>
               </span>
               <span className="font-mono font-medium text-[#28221B] tabular-nums ml-2">
-                {stats.hazards[idx]}%
+                {slice.count} ({slice.percent}%)
               </span>
             </div>
           ))}
