@@ -111,10 +111,10 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
 
   const statusTone =
     validity.effectiveStatus === 'EXPIRED'
-      ? 'text-[#D93025]'
+      ? 'text-[#9E2B1E]'
       : validity.effectiveStatus === 'REVIEW' || validity.isExpiringSoon
-        ? 'text-[#E37400]'
-        : 'text-[#1E8E3E]';
+        ? 'text-[#B07A1A]'
+        : 'text-[#2F7A4A]';
 
   const processFileUpload = async (file: File) => {
     if (isReadOnly || uploadingFile || busy) return;
@@ -261,35 +261,35 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#202124]/45 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#28221B]/45 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="k3doc-detail-title"
     >
       <div
-        className="bg-white rounded-[28px] border border-[#E8EAED] shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
+        className="bg-paper-2 rounded-[14px] border border-[#DDD5C2] shadow-[var(--shadow-float)] w-full max-w-2xl my-6 overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar */}
-        <div className="px-6 py-5 border-b border-[#F1F3F4] flex items-start justify-between gap-4 shrink-0">
+        <div className="px-6 py-5 border-b border-[#EDE6D6] flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-              <span className="font-mono font-semibold text-[#1967D2] tabular-nums">
+              <span className="font-mono font-semibold text-[#7A4A12] tabular-nums">
                 {documentItem.docNumber}
               </span>
-              <span className="text-[#DADCE0]" aria-hidden="true">
-                ·
+              <span className="text-[#DDD5C2]" aria-hidden="true">
+                —
               </span>
-              <span className="font-medium text-[#3C4043]">{catMeta.label}</span>
-              <span className="text-[#DADCE0]" aria-hidden="true">
-                ·
+              <span className="font-medium text-[#453E36]">{catMeta.label}</span>
+              <span className="text-[#DDD5C2]" aria-hidden="true">
+                —
               </span>
-              <span className="text-[#5F6368]">{documentItem.revision || 'Rev. 00'}</span>
+              <span className="text-[#6E665C]">{documentItem.revision || 'Rev. 00'}</span>
             </div>
             <h3
               id="k3doc-detail-title"
-              className="font-display text-lg font-semibold text-[#202124] leading-snug"
+              className="font-display text-lg font-semibold text-[#28221B] leading-snug"
             >
               {documentItem.title}
             </h3>
@@ -297,7 +297,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124] transition cursor-pointer shrink-0"
+            className="p-2 rounded-md text-[#6E665C] hover:bg-[#EDE6D6] hover:text-[#28221B] transition cursor-pointer shrink-0"
             aria-label="Tutup detail dokumen"
           >
             <X className="w-4 h-4" />
@@ -307,9 +307,9 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
         {/* Scrollable Document Sheet */}
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
           {/* Status & Validity Strip */}
-          <div className="bg-[#F8F9FA] rounded-2xl border border-[#E8EAED] p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div className="bg-[#F6F1E7] rounded-[10px] border border-[#DDD5C2] p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="space-y-1">
-              <span className="text-[11px] text-[#5F6368]">Status Dokumen</span>
+              <span className="text-[11px] text-[#6E665C]">Status Dokumen</span>
               <div className={`flex items-center gap-1.5 font-semibold ${statusTone}`}>
                 {validity.effectiveStatus === 'EXPIRED' ? (
                   <ShieldAlert className="w-4 h-4 shrink-0" />
@@ -320,15 +320,15 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                 )}
                 <span>{validity.statusLabel}</span>
               </div>
-              <p className="text-[11px] text-[#5F6368] tabular-nums">{validity.validityLabel}</p>
+              <p className="text-[11px] text-[#6E665C] tabular-nums">{validity.validityLabel}</p>
             </div>
 
             <div className="space-y-1">
-              <span className="text-[11px] text-[#5F6368]">Tanggal &amp; Masa Berlaku</span>
-              <p className="font-medium text-[#202124] tabular-nums">
+              <span className="text-[11px] text-[#6E665C]">Tanggal &amp; Masa Berlaku</span>
+              <p className="font-medium text-[#28221B] tabular-nums">
                 Terbit: {formatShortIdDate(documentItem.issueDate)}
               </p>
-              <p className="text-[11px] text-[#5F6368] tabular-nums">
+              <p className="text-[11px] text-[#6E665C] tabular-nums">
                 Berlaku s/d:{' '}
                 {documentItem.validUntil
                   ? formatShortIdDate(documentItem.validUntil)
@@ -337,15 +337,15 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
             </div>
 
             <div className="space-y-1">
-              <span className="text-[11px] text-[#5F6368]">Lokasi &amp; Penanggung Jawab</span>
-              <p className="font-medium text-[#202124] flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-[#5F6368] shrink-0" />
+              <span className="text-[11px] text-[#6E665C]">Lokasi &amp; Penanggung Jawab</span>
+              <p className="font-medium text-[#28221B] flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-[#6E665C] shrink-0" />
                 <span className="truncate">
                   {documentItem.workLocation || shortZoneNames[documentItem.zone]}
                 </span>
               </p>
-              <p className="text-[11px] text-[#5F6368] flex items-center gap-1">
-                <UserCheck className="w-3.5 h-3.5 text-[#5F6368] shrink-0" />
+              <p className="text-[11px] text-[#6E665C] flex items-center gap-1">
+                <UserCheck className="w-3.5 h-3.5 text-[#6E665C] shrink-0" />
                 <span className="truncate">{documentItem.approvedBy || 'Belum disahkan'}</span>
               </p>
             </div>
@@ -353,32 +353,32 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
 
           {/* Summary */}
           <div className="space-y-1.5">
-            <h4 className="font-display text-xs font-semibold text-[#202124]">
+            <h4 className="font-display text-xs font-semibold text-[#28221B]">
               Ringkasan Lingkup Pekerjaan &amp; Potensi Bahaya
             </h4>
-            <p className="text-xs text-[#3C4043] leading-relaxed">
+            <p className="text-xs text-[#453E36] leading-relaxed">
               {documentItem.summary || 'Tidak ada ringkasan tambahan yang dicatat.'}
             </p>
-            <p className="text-[11px] text-[#5F6368] pt-1">
-              Zona: {shortZoneNames[documentItem.zone]} · Disusun oleh: {documentItem.preparedBy}
+            <p className="text-[11px] text-[#6E665C] pt-1">
+              Zona: {shortZoneNames[documentItem.zone]} — Disusun oleh: {documentItem.preparedBy}
             </p>
           </div>
 
           {/* Key Controls / Checklist Items */}
-          <div className="space-y-2.5 pt-4 border-t border-[#F1F3F4]">
-            <h4 className="font-display text-xs font-semibold text-[#202124]">
+          <div className="space-y-2.5 pt-4 border-t border-[#EDE6D6]">
+            <h4 className="font-display text-xs font-semibold text-[#28221B]">
               Poin Pengendalian Bahaya / Item Checklist ({documentItem.keyControls.length})
             </h4>
             {documentItem.keyControls.length === 0 ? (
-              <p className="text-xs text-[#5F6368]">Belum ada poin pengendalian yang dicatat.</p>
+              <p className="text-xs text-[#6E665C]">Belum ada poin pengendalian yang dicatat.</p>
             ) : (
               <ol className="space-y-2">
                 {documentItem.keyControls.map((control, idx) => (
                   <li
                     key={`${documentItem.docNumber}-ctrl-${idx}`}
-                    className="flex items-start gap-3 text-xs text-[#202124] leading-relaxed"
+                    className="flex items-start gap-3 text-xs text-[#28221B] leading-relaxed"
                   >
-                    <span className="w-5 h-5 rounded-full bg-[#E8F0FE] text-[#1967D2] font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                    <span className="w-5 h-5 rounded-md bg-[#FBE3C8] text-[#7A4A12] font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                       {idx + 1}
                     </span>
                     <span className="flex-1">{control}</span>
@@ -389,10 +389,10 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
           </div>
 
           {/* File Attachment Upload, Preview & Download Section */}
-          <div className="space-y-3 pt-4 border-t border-[#F1F3F4]">
+          <div className="space-y-3 pt-4 border-t border-[#EDE6D6]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="font-display text-xs font-semibold text-[#202124] flex items-center gap-1.5">
-                <Paperclip className="w-3.5 h-3.5 text-[#1967D2]" />
+              <h4 className="font-display text-xs font-semibold text-[#28221B] flex items-center gap-1.5">
+                <Paperclip className="w-3.5 h-3.5 text-[#7A4A12]" />
                 <span>Lampiran Berkas Dokumen K3</span>
               </h4>
 
@@ -402,7 +402,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     type="button"
                     disabled={uploadingFile || busy}
                     onClick={() => replaceInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 font-medium text-[#1967D2] hover:underline cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 font-medium text-[#7A4A12] hover:underline cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${uploadingFile ? 'animate-spin' : ''}`} />
                     <span>Ganti Berkas</span>
@@ -411,7 +411,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     type="button"
                     disabled={uploadingFile || busy}
                     onClick={handleRemoveAttachment}
-                    className="inline-flex items-center gap-1 font-medium text-[#D93025] hover:underline cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 font-medium text-[#9E2B1E] hover:underline cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Hapus</span>
@@ -434,19 +434,19 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
 
             {hasSafeAttachment && attachmentMeta ? (
               <div className="space-y-3">
-                <div className="rounded-2xl border border-[#E8EAED] bg-[#F8F9FA] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="rounded-[10px] border border-[#DDD5C2] bg-[#F6F1E7] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold tracking-wide shrink-0 ${attachmentMeta.toneClass}`}
+                      className={`px-2 py-1 rounded-md text-[10px] font-semibold tracking-normal shrink-0 ${attachmentMeta.toneClass}`}
                     >
                       {attachmentMeta.badge}
                     </span>
                     <div className="min-w-0">
-                      <p className="font-medium text-[#202124] truncate">
+                      <p className="font-medium text-[#28221B] truncate">
                         {documentItem.fileName || `${documentItem.docNumber}`}
                       </p>
-                      <p className="text-[11px] text-[#5F6368] tabular-nums">
-                        {attachmentSize ? `${attachmentSize} · ` : ''}Tersimpan di Cloud Firestore
+                      <p className="text-[11px] text-[#6E665C] tabular-nums">
+                        {attachmentSize ? `${attachmentSize} — ` : ''}Tersimpan di Cloud Firestore
                       </p>
                     </div>
                   </div>
@@ -456,7 +456,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowPdfPreview((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#DADCE0] hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-paper-2 border border-[#DDD5C2] hover:bg-[#EDE6D6] text-xs font-medium text-[#453E36] transition cursor-pointer whitespace-nowrap"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>{showPdfPreview ? 'Tutup Pratinjau' : 'Pratinjau PDF'}</span>
@@ -465,7 +465,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     <a
                       href={pdfBlobUrl || documentItem.fileData}
                       download={documentItem.fileName || documentItem.docNumber}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-medium transition whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] text-xs font-medium transition whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Unduh Berkas</span>
@@ -474,7 +474,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                 </div>
 
                 {isImageAttachment && (
-                  <div className="rounded-2xl border border-[#E8EAED] overflow-hidden bg-[#F8F9FA]">
+                  <div className="rounded-[10px] border border-[#DDD5C2] overflow-hidden bg-[#F6F1E7]">
                     <img
                       src={documentItem.fileData}
                       alt={documentItem.fileName || documentItem.title}
@@ -485,7 +485,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                 )}
 
                 {isPdfAttachment && showPdfPreview && pdfBlobUrl && (
-                  <div className="rounded-2xl border border-[#E8EAED] overflow-hidden bg-[#F8F9FA]">
+                  <div className="rounded-[10px] border border-[#DDD5C2] overflow-hidden bg-[#F6F1E7]">
                     <iframe
                       src={pdfBlobUrl}
                       title={documentItem.fileName || documentItem.title}
@@ -502,30 +502,30 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDropFile}
-                className={`flex flex-col items-center justify-center gap-2 border border-dashed rounded-2xl px-5 py-6 text-center transition cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-2 border border-dashed rounded-[10px] px-5 py-6 text-center transition cursor-pointer ${
                   isDragging
-                    ? 'border-[#1A73E8] bg-[#E8F0FE]/60 text-[#1967D2]'
-                    : 'border-[#BDC1C6] hover:border-[#1A73E8] bg-[#F8F9FA] hover:bg-[#E8F0FE]/30 text-[#5F6368]'
+                    ? 'border-[#DF7A2E] bg-[#FBE3C8]/60 text-[#7A4A12]'
+                    : 'border-[#C9BFA9] hover:border-[#DF7A2E] bg-[#F6F1E7] hover:bg-[#FBE3C8]/30 text-[#6E665C]'
                 }`}
               >
                 {uploadingFile ? (
                   <>
-                    <Loader2 className="w-5 h-5 animate-spin text-[#1A73E8]" />
-                    <span className="text-xs font-medium text-[#1967D2]">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#7A4A12]" />
+                    <span className="text-xs font-medium text-[#7A4A12]">
                       Mengunggah berkas ke Cloud Firestore...
                     </span>
                   </>
                 ) : (
                   <>
-                    <div className="w-9 h-9 rounded-full bg-white border border-[#E8EAED] text-[#1A73E8] flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-md bg-paper-2 border border-[#DDD5C2] text-[#7A4A12] flex items-center justify-center">
                       <Upload className="w-4 h-4" />
                     </div>
                     <div className="space-y-0.5">
-                      <p className="text-xs font-medium text-[#202124]">
+                      <p className="text-xs font-medium text-[#28221B]">
                         Klik untuk pilih file atau tarik &amp; lepas ke sini
                       </p>
-                      <p className="text-[11px] text-[#5F6368]">
-                        PDF, Word (.doc/.docx), Excel (.xls/.xlsx), CSV/TXT maks. 500 KB · Foto Scan
+                      <p className="text-[11px] text-[#6E665C]">
+                        PDF, Word (.doc/.docx), Excel (.xls/.xlsx), CSV/TXT maks. 500 KB — Foto Scan
                         JPG/PNG otomatis dikompresi
                       </p>
                     </div>
@@ -540,8 +540,8 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                 />
               </label>
             ) : (
-              <div className="rounded-2xl border border-[#E8EAED] bg-[#F8F9FA] px-4 py-3 flex items-center gap-2.5 text-xs text-[#5F6368]">
-                <FileText className="w-4 h-4 text-[#80868B] shrink-0" />
+              <div className="rounded-[10px] border border-[#DDD5C2] bg-[#F6F1E7] px-4 py-3 flex items-center gap-2.5 text-xs text-[#6E665C]">
+                <FileText className="w-4 h-4 text-[#8A8172] shrink-0" />
                 <span>Belum ada berkas lampiran pada dokumen ini.</span>
               </div>
             )}
@@ -549,11 +549,11 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 border-t border-[#F1F3F4] bg-[#F8F9FA] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 border-t border-[#EDE6D6] bg-[#F6F1E7] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={handleDownloadSummaryText}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-[#F1F3F4] border border-[#DADCE0] text-xs font-medium text-[#3C4043] transition cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-paper-2 hover:bg-[#EDE6D6] border border-[#DDD5C2] text-xs font-medium text-[#453E36] transition cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Unduh Ringkasan</span>
@@ -567,7 +567,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     type="button"
                     disabled={busy || uploadingFile}
                     onClick={() => setConfirmDelete(false)}
-                    className="px-3.5 py-2 rounded-full text-xs font-medium text-[#5F6368] hover:bg-[#E8EAED] transition cursor-pointer"
+                    className="px-3.5 py-2 rounded-md text-xs font-medium text-[#6E665C] hover:bg-[#DDD5C2] transition cursor-pointer"
                   >
                     Batal
                   </button>
@@ -575,7 +575,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     type="button"
                     disabled={busy || uploadingFile}
                     onClick={handleConfirmDelete}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D93025] hover:bg-[#B3261E] text-white text-xs font-medium transition cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#9E2B1E] hover:bg-[#8F2418] text-[#FDFBF6] text-xs font-medium transition cursor-pointer disabled:opacity-60"
                   >
                     {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>Konfirmasi Hapus</span>
@@ -587,7 +587,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                     type="button"
                     disabled={busy || uploadingFile}
                     onClick={() => setConfirmDelete(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-[#D93025] hover:bg-[#FCE8E6] transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-[#9E2B1E] hover:bg-[#F7E4D9] transition cursor-pointer"
                     title="Hapus dokumen K3"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -599,7 +599,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                       type="button"
                       disabled={busy || uploadingFile}
                       onClick={handleMarkReview}
-                      className="px-3.5 py-2 rounded-full bg-white hover:bg-[#FEF7E0] border border-[#DADCE0] text-xs font-medium text-[#3C4043] transition cursor-pointer whitespace-nowrap"
+                      className="px-3.5 py-2 rounded-md bg-paper-2 hover:bg-[#F6ECD2] border border-[#DDD5C2] text-xs font-medium text-[#453E36] transition cursor-pointer whitespace-nowrap"
                     >
                       Tandai Review
                     </button>
@@ -610,7 +610,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                       type="button"
                       disabled={busy || uploadingFile}
                       onClick={handleApproveAndActivate}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1E8E3E] hover:bg-[#137333] text-white text-xs font-medium transition cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#2F7A4A] hover:bg-[#256B3E] text-[#FDFBF6] text-xs font-medium transition cursor-pointer whitespace-nowrap disabled:opacity-60"
                     >
                       {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -621,7 +621,7 @@ export const K3DocumentDetailModal: React.FC<K3DocumentDetailModalProps> = ({
                       type="button"
                       disabled={busy || uploadingFile}
                       onClick={handleExtendValidity}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-medium transition cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] text-xs font-medium transition cursor-pointer whitespace-nowrap disabled:opacity-60"
                     >
                       {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       <CalendarClock className="w-3.5 h-3.5" />
