@@ -20,7 +20,7 @@
  *
  * HOW TO RUN — automated (preferred):
  *   GitHub Actions workflow ".github/workflows/migrate-to-shared-workspace.yml"
- *   (workflow_dispatch, branch: shared-workspace, apply: false first for a
+ *   (workflow_dispatch, branch: main, apply: false first for a
  *   dry run, then apply: true). It uses the repo secret
  *   FIREBASE_SERVICE_ACCOUNT_METATRADER5_513017 — no service-account
  *   file or UID is needed from the user.
@@ -54,10 +54,22 @@ const FALLBACK_SOURCE_EMAIL = 'metamuse1@hse-dmt.local';
 const COLLECTIONS = ['capa', 'apar', 'employees', 'k3docs', 'manhours', 'settings', 'stats'];
 
 function parseArgs(argv) {
+  // Accepts both --key=value and --key value (the workflow used to invoke
+  // the script space-separated, which the old split('=') parser turned
+  // into boolean true and crashed readFileSync on). A bare --flag with no
+  // value (e.g. --apply, --overwrite) is still boolean true.
   const args = {};
   for (let i = 2; i < argv.length; i++) {
-    const [key, value] = argv[i].split('=');
-    if (key.startsWith('--')) args[key.slice(2)] = value ?? true;
+    const token = argv[i];
+    if (!token.startsWith('--')) continue;
+    const eq = token.indexOf('=');
+    if (eq !== -1) {
+      args[token.slice(2, eq)] = token.slice(eq + 1);
+    } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+      args[token.slice(2)] = argv[++i];
+    } else {
+      args[token.slice(2)] = true;
+    }
   }
   return args;
 }
@@ -76,7 +88,7 @@ const databaseId =
 const apply = args.apply === true || args.apply === 'true';
 const overwrite = args.overwrite === true || args.overwrite === 'true';
 
-if (!serviceAccountPath) fail('missing --service-account=/path/to/service-account.json');
+if (!serviceAccountPath || typeof serviceAccountPath !== 'string') fail('missing --service-account=/path/to/service-account.json');
 // sourceUid is optional: if not given it is resolved in main() by email
 // lookup (metamuse1@gmail.com, fallback metamuse1@hse-dmt.local).
 if (sourceUid === SHARED_WORKSPACE_ID) fail('source-uid must not be the shared workspace id');
