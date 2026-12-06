@@ -35,20 +35,20 @@ export const CapaTable: React.FC<CapaTableProps> = ({
   return (
     <section
       aria-label="Log Inspeksi Lapangan & CAPA Tracker"
-      className="bg-paper-2 rounded-[14px] border border-[#DDD5C2] overflow-hidden"
+      className="bg-paper-2 rounded-xl border border-rule overflow-hidden"
     >
-      <div className="px-6 py-5 border-b border-[#EDE6D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="px-6 py-5 border-b border-paper-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="font-display text-base font-semibold text-[#28221B]">
+          <h2 className="text-base font-semibold text-ink">
             Log Inspeksi Lapangan &amp; CAPA Tracker
           </h2>
-          <p className="text-xs text-[#6E665C] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Rekam jejak temuan K3 konstruksi tol beserta tindakan korektif &amp; verifikasi foto
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-          <div className="inline-flex bg-[#EDE6D6] p-1 rounded-md">
+          <div className="inline-flex bg-paper-3 p-1 rounded-md">
             {(
               [
                 ['ALL', 'Semua'],
@@ -62,8 +62,8 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                 onClick={() => onFilterChange(key)}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition duration-150 cursor-pointer whitespace-nowrap ${
                   currentFilter === key
-                    ? 'bg-paper-2 text-[#7A4A12] shadow-[0_1px_2px_rgba(40,34,27,0.12)]'
-                    : 'text-[#6E665C] hover:text-[#28221B]'
+                    ? 'bg-white text-ink ring-1 ring-inset ring-rule'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 {label}
@@ -75,7 +75,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
             <button
               type="button"
               onClick={onOpenReportModal}
-              className="inline-flex items-center gap-1.5 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] text-xs font-medium px-4 py-2 rounded-md transition duration-150 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-medium px-4 py-2 rounded-md transition duration-150 cursor-pointer whitespace-nowrap"
             >
               <Camera className="w-3.5 h-3.5 shrink-0" />
               <span>Catat Temuan</span>
@@ -88,7 +88,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#EDE6D6] text-[11px] font-medium text-[#6E665C] bg-[#F6F1E7]">
+              <tr className="border-b border-paper-3 text-xs font-medium text-muted bg-paper">
                 <th className="py-3.5 pl-6 pr-3 whitespace-nowrap">ID &amp; Tanggal</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Zona / STA</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Dokumentasi</th>
@@ -98,25 +98,25 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                 <th className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDE6D6] text-sm">
+            <tbody className="divide-y divide-paper-3 text-sm">
               {filtered.map((item) => {
                 const isClosed = item.status === 'CLOSED';
                 const displayZone = item.zoneLabel || shortZoneNames[item.zone] || item.zone;
 
                 return (
-                  <tr key={item.id} className="hover:bg-[#F6F1E7] transition-colors duration-150">
+                  <tr key={item.id} className="hover:bg-paper transition-colors duration-150">
                     <td className="py-4 pl-6 pr-3 whitespace-nowrap align-top">
-                      <div className="font-mono text-xs font-medium text-[#28221B] tabular-nums">
+                      <div className="font-mono text-xs font-medium text-ink tabular-nums">
                         {item.id}
                       </div>
-                      <div className="text-[11px] text-[#6E665C] mt-0.5 tabular-nums">
+                      <div className="text-xs text-muted mt-0.5 tabular-nums">
                         {formatDateId(item.date)}
                       </div>
                     </td>
 
                     <td className="py-4 px-3 whitespace-nowrap align-top">
-                      <div className="text-xs font-medium text-[#28221B]">{displayZone}</div>
-                      <div className="text-[11px] text-[#6E665C] mt-0.5">PIC: {item.pic}</div>
+                      <div className="text-xs font-medium text-ink">{displayZone}</div>
+                      <div className="text-xs text-muted mt-0.5">PIC: {item.pic}</div>
                     </td>
 
                     <td className="py-4 px-3 whitespace-nowrap align-top">
@@ -127,7 +127,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                           className="group relative inline-flex items-center gap-2.5 text-left cursor-pointer"
                           title="Klik untuk melihat dokumentasi foto"
                         >
-                          <div className="relative w-14 h-10 rounded-[10px] overflow-hidden border border-[#DDD5C2] bg-[#EDE6D6] shrink-0">
+                          <div className="relative w-14 h-10 rounded-xl overflow-hidden border border-rule bg-paper-3 shrink-0">
                             <img
                               src={item.beforePhoto}
                               alt={`Foto ${item.id}`}
@@ -136,12 +136,12 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                             />
                             {item.afterPhoto && (
                               <span
-                                className="absolute bottom-1 right-1 w-2 h-2 rounded-md bg-[#2F7A4A] ring-1 ring-white"
+                                className="absolute bottom-1 right-1 w-2 h-2 rounded-md bg-green ring-1 ring-white"
                                 title="Foto After tersedia"
                               />
                             )}
                           </div>
-                          <span className="text-xs font-medium text-[#7A4A12] group-hover:underline underline-offset-2 whitespace-nowrap">
+                          <span className="text-xs font-medium text-accent-deep group-hover:underline underline-offset-2 whitespace-nowrap">
                             {item.afterPhoto ? '2 Foto' : 'Lihat Foto'}
                           </span>
                         </button>
@@ -149,7 +149,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenLightbox(item.id)}
-                          className="inline-flex items-center text-xs text-[#6E665C] hover:text-[#7A4A12] transition cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center text-xs text-muted hover:text-accent-deep transition cursor-pointer whitespace-nowrap"
                         >
                           Tanpa foto
                         </button>
@@ -157,27 +157,27 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                     </td>
 
                     <td className="py-4 px-3 max-w-md align-top">
-                      <p className="text-xs sm:text-[13px] font-medium text-[#28221B] leading-snug">
+                      <p className="text-xs sm:text-[13px] font-medium text-ink leading-snug">
                         {item.desc}
                       </p>
-                      <p className="text-xs text-[#6E665C] mt-1.5 leading-relaxed">
-                        <span className="text-[#2F7A4A] font-medium">CAPA:</span> {item.action}
+                      <p className="text-xs text-muted mt-1.5 leading-relaxed">
+                        <span className="text-green font-medium">CAPA:</span> {item.action}
                       </p>
                     </td>
 
                     <td className="py-4 px-3 whitespace-nowrap align-top">
-                      <div className="text-xs text-[#28221B]">{item.type}</div>
-                      <div className="text-[11px] text-[#6E665C] mt-0.5">{item.hazard}</div>
+                      <div className="text-xs text-ink">{item.type}</div>
+                      <div className="text-xs text-muted mt-0.5">{item.hazard}</div>
                     </td>
 
                     <td className="py-4 px-3 whitespace-nowrap align-top">
                       {isClosed ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2F7A4A]">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span>Terselesaikan</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B07A1A]">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warn">
                           <Clock className="w-3.5 h-3.5 shrink-0" />
                           <span>Terbuka</span>
                         </span>
@@ -197,7 +197,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                               onDelete(item.id);
                             }
                           }}
-                          className="text-xs text-[#9E2B1E] hover:bg-[#F7E4D9] px-2.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap mr-1"
+                          className="text-xs text-danger hover:bg-danger-soft px-2.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap mr-1"
                           aria-label={`Hapus temuan ${item.id}`}
                         >
                           <Trash2 className="w-3.5 h-3.5 inline-block" />
@@ -207,7 +207,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenLightbox(item.id)}
-                          className="text-xs font-medium text-[#7A4A12] hover:bg-[#FBE3C8] px-3 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
+                          className="text-xs font-medium text-accent-deep hover:bg-accent-soft px-3 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
                         >
                           Lihat Detail
                         </button>
@@ -215,7 +215,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleStatus(item.id)}
-                          className="text-xs text-[#6E665C] hover:text-[#28221B] px-2.5 py-1.5 rounded-md hover:bg-[#EDE6D6] transition cursor-pointer whitespace-nowrap"
+                          className="text-xs text-muted hover:text-ink px-2.5 py-1.5 rounded-md hover:bg-paper-3 transition cursor-pointer whitespace-nowrap"
                         >
                           Buka kembali
                         </button>
@@ -223,7 +223,7 @@ export const CapaTable: React.FC<CapaTableProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleStatus(item.id)}
-                          className="text-xs font-medium text-[#7A4A12] bg-[#FBE3C8] hover:bg-[#FBE3C8] px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
+                          className="text-xs font-medium text-accent-deep bg-accent-soft hover:bg-accent-soft px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
                         >
                           Verifikasi &amp; Tutup
                         </button>
@@ -237,17 +237,17 @@ export const CapaTable: React.FC<CapaTableProps> = ({
         </div>
       ) : (
         <div className="py-12 px-6 text-center">
-          <p className="text-sm font-medium text-[#28221B]">
+          <p className="text-sm font-medium text-ink">
             Tidak ada catatan temuan pada filter ini
           </p>
-          <p className="text-xs text-[#6E665C] mt-1">
+          <p className="text-xs text-muted mt-1">
             Ubah filter zona atau status untuk melihat temuan lainnya.
           </p>
           {!isReadOnly && (
             <button
               type="button"
               onClick={onOpenReportModal}
-              className="mt-4 inline-flex items-center gap-1.5 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] text-xs font-medium px-4 py-2 rounded-md transition cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-medium px-4 py-2 rounded-md transition cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5" />
               <span>Catat Temuan Pertama</span>
