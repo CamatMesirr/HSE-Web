@@ -537,6 +537,28 @@ export const K3_DOC_CATEGORY_META: Record<K3DocCategory, K3DocCategoryMeta> = {
   },
 };
 
+/** Saran jenis dokumen untuk datalist form — pengguna boleh mengetik jenis lain. */
+export const K3_DOC_CATEGORY_SUGGESTIONS: string[] = [
+  'JSA',
+  'PTW',
+  'CHECKLIST',
+  'HIRADC',
+  'SOP',
+  'TBM',
+];
+
+/**
+ * Meta tampilan untuk satu jenis dokumen. Enam jenis lama memakai label
+ * cantiknya; jenis manual apa pun ditampilkan apa adanya (tidak crash).
+ */
+export function getK3DocCategoryMeta(category: string): K3DocCategoryMeta {
+  const known =
+    K3_DOC_CATEGORY_META[(category || '').trim().toUpperCase() as K3DocCategory];
+  if (known) return known;
+  const clean = (category || '').trim() || 'Dokumen K3';
+  return { key: clean, label: clean, shortLabel: clean, prefix: '', description: '' };
+}
+
 export interface K3DocValiditySummary {
   effectiveStatus: K3DocStatus;
   daysRemaining: number | null;
