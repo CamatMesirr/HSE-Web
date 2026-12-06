@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { zoneLabels } from '../data/initialData';
 import type { ManHoursRecord, ZoneKey } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface ManHoursModalProps {
   isOpen: boolean;
@@ -59,7 +60,6 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
     setNote(existing ? existing.note : '');
   }, [isOpen, currentZone, currentPeriod, existingRecords]);
 
-  if (!isOpen) return null;
 
   const existingForSelection = existingRecords.find((r) => r.zone === zone && r.period === period);
 
@@ -110,16 +110,15 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
     'w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent';
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={isOpen}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col"
+      labelledBy="manhours-modal-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="manhours-modal-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0">
           <div>
             <h3
@@ -290,14 +289,13 @@ export const ManHoursModal: React.FC<ManHoursModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent-hover text-white transition cursor-pointer"
+                className="px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent-hover text-white transition cursor-pointer active:scale-[0.98]"
               >
                 Simpan Man-Hours
               </button>
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
