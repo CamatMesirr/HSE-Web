@@ -29,7 +29,7 @@ interface CertDraft {
   expiry: string;
 }
 
-const AVATAR_COLORS = ['#DF7A2E', '#2F7A4A', '#B07A1A', '#DF7A2E', '#6E665C'];
+const AVATAR_COLORS = ['#1D4ED8', '#2E7D32', '#7A5200', '#B3261E', '#5A625C'];
 
 export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   isOpen,
@@ -337,32 +337,32 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   ];
 
   const inputClass =
-    'w-full bg-[#F6F1E7] focus:bg-paper-2 border border-[#DDD5C2] rounded-xl px-3.5 py-2.5 text-sm text-[#28221B] placeholder:text-[#8A8172] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E]';
+    'w-full bg-paper focus:bg-paper-2 border border-rule rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent';
 
   return (
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#28221B]/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
       role="dialog"
       aria-modal="true"
       aria-labelledby="emp-modal-title"
     >
-      <div className="bg-paper-2 rounded-[14px] shadow-[var(--shadow-float)] border border-[#DDD5C2] max-w-4xl w-full overflow-hidden max-h-[92vh] flex flex-col">
+      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-4xl w-full overflow-hidden max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[#EDE6D6] flex items-center justify-between shrink-0 bg-[#F6F1E7]">
+        <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0 bg-paper">
           <div>
-            <span className="text-xs font-medium text-[#7A4A12]">
+            <span className="text-xs font-medium text-accent-deep">
               HR &amp; HSE Onboarding Portal
             </span>
             <h3
               id="emp-modal-title"
-              className="font-display text-base sm:text-lg font-semibold text-[#28221B] mt-0.5"
+              className="text-base sm:text-lg font-semibold text-ink mt-0.5"
             >
               Formulir Pendaftaran &amp; Induksi Karyawan Baru
             </h3>
-            <p className="text-xs text-[#6E665C]">
+            <p className="text-xs text-muted">
               Input identitas, keluarga, pendidikan, penempatan proyek, dokumen legal &amp; lisensi
               K3
             </p>
@@ -370,7 +370,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="text-[#6E665C] hover:text-[#28221B] hover:bg-[#DDD5C2] p-2 rounded-md transition cursor-pointer"
+            className="text-muted hover:text-ink hover:bg-rule p-2 rounded-md transition cursor-pointer"
             aria-label="Tutup"
           >
             <X className="w-5 h-5" />
@@ -378,7 +378,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         </div>
 
         {/* Step Navigation */}
-        <div className="px-6 py-3 border-b border-[#EDE6D6] bg-paper-2 flex items-center gap-2 overflow-x-auto shrink-0 text-xs">
+        <div className="px-6 py-3 border-b border-paper-3 bg-paper-2 flex items-center gap-2 overflow-x-auto shrink-0 text-xs">
           {tabItems.map((tab) => (
             <button
               key={tab.id}
@@ -386,8 +386,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               onClick={() => setStep(tab.id)}
               className={`px-4 py-1.5 rounded-md font-medium whitespace-nowrap transition cursor-pointer ${
                 step === tab.id
-                  ? 'bg-[#FBE3C8] text-[#7A4A12]'
-                  : 'text-[#6E665C] hover:text-[#28221B] hover:bg-[#EDE6D6]'
+                  ? 'bg-accent-soft text-accent-deep'
+                  : 'text-muted hover:text-ink hover:bg-paper-3'
               }`}
             >
               {tab.label}
@@ -400,8 +400,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
           {/* STEP 1 */}
           {step === 1 && (
             <div className="space-y-5">
-              <div className="bg-[#F6F1E7] p-4 rounded-[10px] border border-[#DDD5C2] flex flex-col sm:flex-row items-center gap-4">
-                <div className="relative w-20 h-20 rounded-md overflow-hidden border border-[#DDD5C2] bg-paper-2 flex items-center justify-center shrink-0">
+              <div className="bg-paper p-4 rounded-xl border border-rule flex flex-col sm:flex-row items-center gap-4">
+                <div className="relative w-20 h-20 rounded-md overflow-hidden border border-rule bg-paper-2 flex items-center justify-center shrink-0">
                   {photoDataUrl ? (
                     <img
                       src={photoDataUrl}
@@ -410,17 +410,17 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="text-center text-[#8A8172]">
+                    <div className="text-center text-muted">
                       <User className="w-7 h-7 mx-auto" />
-                      <span className="text-[10px] block mt-0.5">Foto ID</span>
+                      <span className="text-xs block mt-0.5">Foto ID</span>
                     </div>
                   )}
                 </div>
                 <div className="flex-1 text-center sm:text-left">
-                  <h4 className="text-xs font-semibold text-[#28221B]">
+                  <h4 className="text-xs font-semibold text-ink">
                     Foto Profil Karyawan (ID Badge Proyek)
                   </h4>
-                  <p className="text-[11px] text-[#6E665C] mt-0.5">
+                  <p className="text-xs text-muted mt-0.5">
                     Unggah pas foto formal atau foto lapangan terbaru (JPG/PNG, otomatis
                     dikompresi).
                   </p>
@@ -435,7 +435,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     <button
                       type="button"
                       onClick={() => photoInputRef.current?.click()}
-                      className="px-3.5 py-1.5 text-xs font-medium bg-paper-2 hover:bg-[#EDE6D6] text-[#7A4A12] border border-[#DDD5C2] rounded-md transition cursor-pointer"
+                      className="px-3.5 py-1.5 text-xs font-medium bg-paper-2 hover:bg-paper-3 text-accent-deep border border-rule rounded-md transition cursor-pointer"
                     >
                       Pilih / Ambil Foto
                     </button>
@@ -446,7 +446,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                           setPhotoDataUrl('');
                           if (photoInputRef.current) photoInputRef.current.value = '';
                         }}
-                        className="px-3 py-1.5 text-xs font-medium text-[#9E2B1E] hover:bg-[#F7E4D9] rounded-md cursor-pointer"
+                        className="px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft rounded-md cursor-pointer"
                       >
                         Hapus
                       </button>
@@ -456,12 +456,12 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               </div>
 
               <div>
-                <h4 className="text-xs font-semibold text-[#7A4A12] mb-3">
+                <h4 className="text-xs font-semibold text-accent-deep mb-3">
                   A. Identitas Utama Karyawan
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       ID / NRP Karyawan *
                     </label>
                     <input
@@ -474,7 +474,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Nama Lengkap (Sesuai KTP/Paspor) *
                     </label>
                     <input
@@ -487,7 +487,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Tempat Lahir *
                     </label>
                     <input
@@ -500,7 +500,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Tanggal Lahir *
                     </label>
                     <input
@@ -511,7 +511,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Jenis Kelamin *
                     </label>
                     <select
@@ -524,7 +524,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       No. Telepon / WhatsApp *
                     </label>
                     <input
@@ -537,7 +537,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Email Aktif *
                     </label>
                     <input
@@ -552,13 +552,13 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#EDE6D6]">
-                <h4 className="text-xs font-semibold text-[#7A4A12] mb-3">
+              <div className="pt-3 border-t border-paper-3">
+                <h4 className="text-xs font-semibold text-accent-deep mb-3">
                   B. Identitas Tambahan &amp; Medis Darurat
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Kewarganegaraan
                     </label>
                     <select
@@ -571,7 +571,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Golongan Darah
                     </label>
                     <select
@@ -587,7 +587,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">Agama</label>
+                    <label className="block text-xs font-medium text-ink-2 mb-1">Agama</label>
                     <select
                       value={religion}
                       onChange={(e) => setReligion(e.target.value)}
@@ -608,7 +608,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Status Pernikahan
                     </label>
                     <select
@@ -624,7 +624,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Kontak Darurat (Nama &amp; Hubungan) *
                     </label>
                     <input
@@ -637,7 +637,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       No. Telepon Darurat *
                     </label>
                     <input
@@ -650,7 +650,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       No. BPJS Kesehatan / TK
                     </label>
                     <input
@@ -663,7 +663,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-4">
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Alamat Domisili / Mess Proyek *
                     </label>
                     <input
@@ -686,17 +686,17 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div>
-                    <h4 className="text-xs font-semibold text-[#7A4A12]">
+                    <h4 className="text-xs font-semibold text-accent-deep">
                       A. Informasi Anak &amp; Tanggungan Keluarga
                     </h4>
-                    <p className="text-[11px] text-[#6E665C]">
+                    <p className="text-xs text-muted">
                       Digunakan untuk administrasi BPJS Kesehatan keluarga &amp; tunjangan proyek
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={addChildRow}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#7A4A12] bg-[#FBE3C8] hover:bg-[#FBE3C8] px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-accent-deep bg-accent-soft hover:bg-accent-soft px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Tambah Data Anak</span>
@@ -704,9 +704,9 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                 </div>
 
                 <div className="mb-3">
-                  <label className="block text-xs font-medium text-[#453E36] mb-1">
+                  <label className="block text-xs font-medium text-ink-2 mb-1">
                     Nama Pasangan (Suami / Istri){' '}
-                    <span className="text-[#8A8172] font-normal">(Opsional)</span>
+                    <span className="text-muted font-normal">(Opsional)</span>
                   </label>
                   <input
                     type="text"
@@ -723,10 +723,10 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     {children.map((child, idx) => (
                       <div
                         key={idx}
-                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-[#F6F1E7] p-3.5 rounded-[10px] border border-[#DDD5C2]"
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-paper p-3.5 rounded-xl border border-rule"
                       >
                         <div className="sm:col-span-5">
-                          <label className="block text-[11px] font-medium text-[#6E665C] mb-1">
+                          <label className="block text-xs font-medium text-muted mb-1">
                             Nama Lengkap Anak #{idx + 1}
                           </label>
                           <input
@@ -735,28 +735,28 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                             value={child.name}
                             onChange={(e) => updateChildRow(idx, 'name', e.target.value)}
                             placeholder="Nama lengkap anak"
-                            className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3 py-2 text-xs text-[#28221B]"
+                            className="w-full bg-paper-2 border border-rule rounded-xl px-3 py-2 text-xs text-ink"
                           />
                         </div>
                         <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-medium text-[#6E665C] mb-1">
+                          <label className="block text-xs font-medium text-muted mb-1">
                             Tanggal Lahir
                           </label>
                           <input
                             type="date"
                             value={child.birthDate}
                             onChange={(e) => updateChildRow(idx, 'birthDate', e.target.value)}
-                            className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3 py-2 text-xs text-[#28221B]"
+                            className="w-full bg-paper-2 border border-rule rounded-xl px-3 py-2 text-xs text-ink"
                           />
                         </div>
                         <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-medium text-[#6E665C] mb-1">
+                          <label className="block text-xs font-medium text-muted mb-1">
                             Jenis Kelamin
                           </label>
                           <select
                             value={child.gender}
                             onChange={(e) => updateChildRow(idx, 'gender', e.target.value)}
-                            className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3 py-2 text-xs text-[#28221B]"
+                            className="w-full bg-paper-2 border border-rule rounded-xl px-3 py-2 text-xs text-ink"
                           >
                             <option value="Laki-laki">Laki-laki</option>
                             <option value="Perempuan">Perempuan</option>
@@ -766,7 +766,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                           <button
                             type="button"
                             onClick={() => removeChildRow(idx)}
-                            className="p-2 text-[#9E2B1E] hover:bg-[#F7E4D9] rounded-md transition cursor-pointer"
+                            className="p-2 text-danger hover:bg-danger-soft rounded-md transition cursor-pointer"
                             aria-label="Hapus baris anak"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -776,20 +776,20 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#6E665C] bg-[#F6F1E7] border border-dashed border-[#DDD5C2] rounded-[10px] p-4 text-center">
+                  <p className="text-xs text-muted bg-paper border border-dashed border-rule rounded-xl p-4 text-center">
                     Belum ada data anak ditambahkan. Klik &quot;Tambah Data Anak&quot; jika memiliki
                     tanggungan anak.
                   </p>
                 )}
               </div>
 
-              <div className="pt-4 border-t border-[#EDE6D6]">
-                <h4 className="text-xs font-semibold text-[#7A4A12] mb-3">
+              <div className="pt-4 border-t border-paper-3">
+                <h4 className="text-xs font-semibold text-accent-deep mb-3">
                   B. Riwayat Pendidikan Terakhir
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Jenjang Pendidikan *
                     </label>
                     <select
@@ -804,7 +804,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Nama Institusi / Universitas *
                     </label>
                     <input
@@ -817,7 +817,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Tahun Lulus *
                     </label>
                     <input
@@ -830,7 +830,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-4">
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Jurusan / Program Studi *
                     </label>
                     <input
@@ -851,12 +851,12 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
           {step === 3 && (
             <div className="space-y-5">
               <div>
-                <h4 className="text-xs font-semibold text-[#7A4A12] mb-3">
+                <h4 className="text-xs font-semibold text-accent-deep mb-3">
                   Detail Pekerjaan &amp; Penempatan Proyek Jalan Tol
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Jabatan / Posisi *
                     </label>
                     <input
@@ -869,7 +869,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Divisi / Departemen *
                     </label>
                     <select
@@ -891,7 +891,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Zona Penempatan Proyek Tol *
                     </label>
                     <select
@@ -910,7 +910,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Status Kepegawaian *
                     </label>
                     <select
@@ -925,7 +925,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Tanggal Bergabung &amp; Safety Induction *
                     </label>
                     <input
@@ -936,7 +936,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Atasan Langsung / Site Manager
                     </label>
                     <input
@@ -957,12 +957,12 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
           {step === 4 && (
             <div className="space-y-5">
               <div>
-                <h4 className="text-xs font-semibold text-[#7A4A12] mb-3">
+                <h4 className="text-xs font-semibold text-accent-deep mb-3">
                   A. Dokumen Identitas Legal (KTP, KK &amp; KITAS)
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Nomor NIK KTP (16 Digit) *
                     </label>
                     <input
@@ -975,7 +975,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Nomor Kartu Keluarga (KK) *
                     </label>
                     <input
@@ -988,8 +988,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
-                      No. NPWP <span className="text-[#8A8172] font-normal">(Opsional)</span>
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
+                      No. NPWP <span className="text-muted font-normal">(Opsional)</span>
                     </label>
                     <input
                       type="text"
@@ -1004,14 +1004,14 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
 
                 {/* KITAS Row */}
                 <div
-                  className={`mt-3 rounded-[10px] p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border ${
+                  className={`mt-3 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border ${
                     nationality === 'WNA'
-                      ? 'bg-[#F6ECD2] border-[#B07A1A]/50'
-                      : 'bg-[#F6F1E7] border-[#DDD5C2]'
+                      ? 'bg-accent-soft-hover border-warn/50'
+                      : 'bg-paper border-rule'
                   }`}
                 >
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Nomor KITAS / KITAP{' '}
                       {nationality === 'WNA' ? '(Wajib untuk WNA) *' : '(Khusus Tenaga Kerja Asing)'}
                     </label>
@@ -1021,30 +1021,30 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                       value={kitasNo}
                       onChange={(e) => setKitasNo(e.target.value)}
                       placeholder="Kosongkan jika WNI (Contoh: 2C11AB4567-W)"
-                      className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3.5 py-2 text-sm text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                      className="w-full bg-paper-2 border border-rule rounded-xl px-3.5 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#453E36] mb-1">
+                    <label className="block text-xs font-medium text-ink-2 mb-1">
                       Masa Berlaku KITAS
                     </label>
                     <input
                       type="date"
                       value={kitasExp}
                       onChange={(e) => setKitasExp(e.target.value)}
-                      className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3.5 py-2 text-sm text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20"
+                      className="w-full bg-paper-2 border border-rule rounded-xl px-3.5 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/20"
                     />
                   </div>
                 </div>
 
                 {/* Upload Scan KTP & KK */}
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-[#F6F1E7] border border-[#DDD5C2] rounded-[10px] p-3.5 flex items-center justify-between gap-2">
+                  <div className="bg-paper border border-rule rounded-xl p-3.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-[#28221B]">Scan / Foto e-KTP</p>
+                      <p className="text-xs font-medium text-ink">Scan / Foto e-KTP</p>
                       <p
-                        className={`text-[11px] truncate ${
-                          ktpFile.fileName ? 'text-[#2F7A4A] font-medium' : 'text-[#6E665C]'
+                        className={`text-xs truncate ${
+                          ktpFile.fileName ? 'text-green font-medium' : 'text-muted'
                         }`}
                       >
                         {ktpFile.fileName || 'Gambar dikompresi — PDF maks 250 KB'}
@@ -1060,20 +1060,20 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     <button
                       type="button"
                       onClick={() => ktpInputRef.current?.click()}
-                      className="px-3 py-1.5 text-xs font-medium bg-paper-2 border border-[#DDD5C2] rounded-md hover:bg-[#EDE6D6] text-[#7A4A12] shrink-0 cursor-pointer whitespace-nowrap"
+                      className="px-3 py-1.5 text-xs font-medium bg-paper-2 border border-rule rounded-md hover:bg-paper-3 text-accent-deep shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       {ktpFile.fileName ? 'Ganti KTP' : 'Unggah KTP'}
                     </button>
                   </div>
 
-                  <div className="bg-[#F6F1E7] border border-[#DDD5C2] rounded-[10px] p-3.5 flex items-center justify-between gap-2">
+                  <div className="bg-paper border border-rule rounded-xl p-3.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-[#28221B]">
+                      <p className="text-xs font-medium text-ink">
                         Scan / Foto Kartu Keluarga (KK)
                       </p>
                       <p
-                        className={`text-[11px] truncate ${
-                          kkFile.fileName ? 'text-[#2F7A4A] font-medium' : 'text-[#6E665C]'
+                        className={`text-xs truncate ${
+                          kkFile.fileName ? 'text-green font-medium' : 'text-muted'
                         }`}
                       >
                         {kkFile.fileName || 'Gambar dikompresi — PDF maks 250 KB'}
@@ -1089,7 +1089,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                     <button
                       type="button"
                       onClick={() => kkInputRef.current?.click()}
-                      className="px-3 py-1.5 text-xs font-medium bg-paper-2 border border-[#DDD5C2] rounded-md hover:bg-[#EDE6D6] text-[#7A4A12] shrink-0 cursor-pointer whitespace-nowrap"
+                      className="px-3 py-1.5 text-xs font-medium bg-paper-2 border border-rule rounded-md hover:bg-paper-3 text-accent-deep shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       {kkFile.fileName ? 'Ganti KK' : 'Unggah KK'}
                     </button>
@@ -1098,20 +1098,20 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               </div>
 
               {/* Certifications */}
-              <div className="pt-4 border-t border-[#EDE6D6]">
+              <div className="pt-4 border-t border-paper-3">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div>
-                    <h4 className="text-xs font-semibold text-[#7A4A12]">
+                    <h4 className="text-xs font-semibold text-accent-deep">
                       B. Sertifikasi Kompetensi &amp; Lisensi K3 (AK3U / SIO / BNSP)
                     </h4>
-                    <p className="text-[11px] text-[#6E665C]">
+                    <p className="text-xs text-muted">
                       Catat lisensi Kemnaker / BNSP yang dimiliki karyawan
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={addCertRow}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#7A4A12] bg-[#FBE3C8] hover:bg-[#FBE3C8] px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-accent-deep bg-accent-soft hover:bg-accent-soft px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Tambah Sertifikat</span>
@@ -1122,10 +1122,10 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                   {certs.map((cert, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-[#F6F1E7] p-3.5 rounded-[10px] border border-[#DDD5C2]"
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-paper p-3.5 rounded-xl border border-rule"
                     >
                       <div className="sm:col-span-4">
-                        <label className="block text-[11px] font-medium text-[#6E665C] mb-1">
+                        <label className="block text-xs font-medium text-muted mb-1">
                           Nama Sertifikat / Lisensi
                         </label>
                         <input
@@ -1134,11 +1134,11 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                           value={cert.name}
                           onChange={(e) => updateCertRow(idx, 'name', e.target.value)}
                           placeholder="Contoh: Ahli K3 Umum / SIO Crane"
-                          className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3 py-2 text-xs text-[#28221B]"
+                          className="w-full bg-paper-2 border border-rule rounded-xl px-3 py-2 text-xs text-ink"
                         />
                       </div>
                       <div className="sm:col-span-3">
-                        <label className="block text-[11px] font-medium text-[#6E665C] mb-1">
+                        <label className="block text-xs font-medium text-muted mb-1">
                           Nomor Lisensi
                         </label>
                         <input
@@ -1147,11 +1147,11 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                           value={cert.number}
                           onChange={(e) => updateCertRow(idx, 'number', e.target.value)}
                           placeholder="SIO-2026-001"
-                          className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3 py-2 text-xs font-mono text-[#28221B]"
+                          className="w-full bg-paper-2 border border-rule rounded-xl px-3 py-2 text-xs font-mono text-ink"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-[#6E665C] mb-1">
+                        <label className="block text-xs font-medium text-muted mb-1">
                           Penerbit
                         </label>
                         <input
@@ -1160,18 +1160,18 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                           value={cert.issuer}
                           onChange={(e) => updateCertRow(idx, 'issuer', e.target.value)}
                           placeholder="Kemnaker RI"
-                          className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3 py-2 text-xs text-[#28221B]"
+                          className="w-full bg-paper-2 border border-rule rounded-xl px-3 py-2 text-xs text-ink"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-[#6E665C] mb-1">
+                        <label className="block text-xs font-medium text-muted mb-1">
                           Berlaku s.d.
                         </label>
                         <input
                           type="date"
                           value={cert.expiry}
                           onChange={(e) => updateCertRow(idx, 'expiry', e.target.value)}
-                          className="w-full bg-paper-2 border border-[#DDD5C2] rounded-[10px] px-3 py-2 text-xs text-[#28221B]"
+                          className="w-full bg-paper-2 border border-rule rounded-xl px-3 py-2 text-xs text-ink"
                         />
                       </div>
                       <div className="sm:col-span-1 flex justify-end">
@@ -1179,7 +1179,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                           <button
                             type="button"
                             onClick={() => removeCertRow(idx)}
-                            className="p-2 text-[#9E2B1E] hover:bg-[#F7E4D9] rounded-md transition cursor-pointer"
+                            className="p-2 text-danger hover:bg-danger-soft rounded-md transition cursor-pointer"
                             aria-label="Hapus sertifikat"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1194,12 +1194,12 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
           )}
 
           {/* Footer Navigation */}
-          <div className="pt-4 border-t border-[#EDE6D6] flex items-center justify-between gap-3">
+          <div className="pt-4 border-t border-paper-3 flex items-center justify-between gap-3">
             {step > 1 ? (
               <button
                 type="button"
                 onClick={() => setStep((prev) => Math.max(1, prev - 1))}
-                className="px-4 py-2 text-xs sm:text-sm font-medium text-[#453E36] hover:bg-[#EDE6D6] rounded-md transition cursor-pointer"
+                className="px-4 py-2 text-xs sm:text-sm font-medium text-ink-2 hover:bg-paper-3 rounded-md transition cursor-pointer"
               >
                 ← Sebelumnya
               </button>
@@ -1211,7 +1211,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs sm:text-sm font-medium text-[#6E665C] hover:bg-[#EDE6D6] rounded-md transition cursor-pointer"
+                className="px-4 py-2 text-xs sm:text-sm font-medium text-muted hover:bg-paper-3 rounded-md transition cursor-pointer"
               >
                 Batal
               </button>
@@ -1220,14 +1220,14 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
                 <button
                   type="button"
                   onClick={goNext}
-                  className="px-5 py-2 text-xs sm:text-sm font-medium bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] rounded-md transition cursor-pointer"
+                  className="px-5 py-2 text-xs sm:text-sm font-medium bg-accent hover:bg-accent-hover text-white rounded-md transition cursor-pointer"
                 >
                   Lanjut →
                 </button>
               ) : (
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs sm:text-sm font-medium bg-[#2F7A4A] hover:bg-[#256B3E] text-[#FDFBF6] rounded-md transition cursor-pointer"
+                  className="px-5 py-2 text-xs sm:text-sm font-medium bg-green hover:bg-green-deep text-paper-2 rounded-md transition cursor-pointer"
                 >
                   Simpan Data Karyawan
                 </button>
