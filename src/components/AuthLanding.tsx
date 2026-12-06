@@ -256,7 +256,8 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onEnterGuestMode, onNo
             <p className="text-xs text-muted leading-relaxed pt-2 border-t border-paper-3">
               Akses akun dibuat khusus oleh Admin HSE melalui Firebase Console (format:{' '}
               <span className="font-mono text-ink">username@{INTERNAL_AUTH_DOMAIN}</span>).
-              Mode Tamu hanya menampilkan ringkasan tanpa izin ubah data.
+              Mode Tamu menampilkan data bersama proyek (CAPA, APAR, Dokumen K3, dan
+              Man-Hours) dalam mode lihat saja — tanpa data karyawan dan tanpa izin ubah data.
             </p>
           </div>
         </div>
