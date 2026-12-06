@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Copy, X } from 'lucide-react';
 import { READY_TO_COPY_APPS_SCRIPT } from '../data/initialData';
 import type { CloudSyncState } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface CloudSettingsModalProps {
   isOpen: boolean;
@@ -30,7 +31,6 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
     }
   }, [isOpen, currentUrl]);
 
-  if (!isOpen) return null;
 
   const statusText = !currentUrl
     ? 'Status: Tersimpan otomatis di Cloud Firestore (Google Sheets opsional)'
@@ -71,16 +71,15 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
   };
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={isOpen}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-xl w-full overflow-hidden max-h-[92vh] flex flex-col"
+      labelledBy="cloud-modal-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/45"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="cloud-modal-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-xl w-full overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0 bg-paper">
           <div>
             <span className="text-xs font-medium text-green">
@@ -194,7 +193,6 @@ export const CloudSettingsModal: React.FC<CloudSettingsModalProps> = ({
             Tutup
           </button>
         </div>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
