@@ -195,10 +195,10 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#202124]">
+          <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#28221B]">
             Dokumen &amp; Administrasi K3
           </h2>
-          <p className="text-xs sm:text-sm text-[#5F6368] mt-1">
+          <p className="text-xs sm:text-sm text-[#6E665C] mt-1">
             Repositori terpusat JSA, Izin Kerja (PTW), Checklist K3, HIRADC, SOP, dan TBM/ERP proyek
             tol PT. DMT.
           </p>
@@ -208,7 +208,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="inline-flex items-center justify-center gap-2 bg-[#1A73E8] hover:bg-[#1557B0] text-white px-5 py-2.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-5 py-2.5 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <FilePlus2 className="w-4 h-4" />
             <span>Tambah &amp; Upload Dokumen</span>
@@ -218,75 +218,75 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
 
       {/* 4 Single-Elevation Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-3xl p-5 border border-[#E8EAED] flex flex-col justify-between">
+        <div className="bg-paper-2 rounded-[14px] p-5 border border-[#DDD5C2] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">Total Dokumen K3</span>
-            <div className="w-8 h-8 rounded-full bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
+            <span className="text-xs font-medium text-[#6E665C]">Total Dokumen K3</span>
+            <div className="w-8 h-8 rounded-md bg-[#FBE3C8] text-[#7A4A12] flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <p className="font-display text-2xl font-semibold text-[#202124] tabular-nums">
+            <p className="font-display text-2xl font-semibold text-[#28221B] tabular-nums">
               {summary.total}
             </p>
-            <p className="text-xs text-[#5F6368] mt-1 tabular-nums">
-              {summary.attachedCount} berkas terlampir · 6 kategori SMK3
+            <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+              {summary.attachedCount} berkas terlampir — 6 kategori SMK3
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-5 border border-[#E8EAED] flex flex-col justify-between">
+        <div className="bg-paper-2 rounded-[14px] p-5 border border-[#DDD5C2] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">Aktif &amp; Berlaku</span>
-            <div className="w-8 h-8 rounded-full bg-[#E6F4EA] text-[#1E8E3E] flex items-center justify-center shrink-0">
+            <span className="text-xs font-medium text-[#6E665C]">Aktif &amp; Berlaku</span>
+            <div className="w-8 h-8 rounded-md bg-[#DDEBD9] text-[#2F7A4A] flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <p className="font-display text-2xl font-semibold text-[#202124] tabular-nums">
+            <p className="font-display text-2xl font-semibold text-[#28221B] tabular-nums">
               {summary.activeCount}
             </p>
-            <p className="text-xs text-[#1E8E3E] font-medium mt-1">
+            <p className="text-xs text-[#2F7A4A] font-medium mt-1">
               Siap digunakan di lapangan
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-5 border border-[#E8EAED] flex flex-col justify-between">
+        <div className="bg-paper-2 rounded-[14px] p-5 border border-[#DDD5C2] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">JSA &amp; Izin Kerja Aktif</span>
-            <div className="w-8 h-8 rounded-full bg-[#E8F0FE] text-[#1967D2] flex items-center justify-center shrink-0">
+            <span className="text-xs font-medium text-[#6E665C]">JSA &amp; Izin Kerja Aktif</span>
+            <div className="w-8 h-8 rounded-md bg-[#FBE3C8] text-[#7A4A12] flex items-center justify-center shrink-0">
               <FileCheck2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <p className="font-display text-2xl font-semibold text-[#202124] tabular-nums">
+            <p className="font-display text-2xl font-semibold text-[#28221B] tabular-nums">
               {summary.activePtwJsaCount}
             </p>
-            <p className="text-xs text-[#5F6368] mt-1 tabular-nums">
-              {summary.byCategory.JSA} JSA · {summary.byCategory.PTW} Izin Kerja (PTW)
+            <p className="text-xs text-[#6E665C] mt-1 tabular-nums">
+              {summary.byCategory.JSA} JSA — {summary.byCategory.PTW} Izin Kerja (PTW)
             </p>
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-5 border border-[#E8EAED] flex flex-col justify-between">
+        <div className="bg-paper-2 rounded-[14px] p-5 border border-[#DDD5C2] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5F6368]">Perlu Review / Habis</span>
+            <span className="text-xs font-medium text-[#6E665C]">Perlu Review / Habis</span>
             <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+              className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 ${
                 summary.attentionCount > 0
-                  ? 'bg-[#FEF7E0] text-[#E37400]'
-                  : 'bg-[#E6F4EA] text-[#1E8E3E]'
+                  ? 'bg-[#F6ECD2] text-[#B07A1A]'
+                  : 'bg-[#DDEBD9] text-[#2F7A4A]'
               }`}
             >
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <p className="font-display text-2xl font-semibold text-[#202124] tabular-nums">
+            <p className="font-display text-2xl font-semibold text-[#28221B] tabular-nums">
               {summary.attentionCount}
             </p>
-            <p className="text-xs text-[#5F6368] mt-1">
+            <p className="text-xs text-[#6E665C] mt-1">
               {summary.attentionCount > 0
                 ? 'Menunggu pengesahan atau pembaruan'
                 : 'Semua dokumen terpantau berlaku'}
@@ -296,9 +296,9 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
       </div>
 
       {/* Main Table Card */}
-      <div className="bg-white rounded-3xl border border-[#E8EAED] overflow-hidden">
+      <div className="bg-paper-2 rounded-[14px] border border-[#DDD5C2] overflow-hidden">
         {/* Filter Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-[#F1F3F4] space-y-3.5">
+        <div className="p-4 sm:p-5 border-b border-[#EDE6D6] space-y-3.5">
           {/* Category Segmented Controls */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {CATEGORY_TABS.map((tab) => {
@@ -310,16 +310,16 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                   key={tab.key}
                   type="button"
                   onClick={() => setCategoryFilter(tab.key)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-[#E8F0FE] text-[#1967D2]'
-                      : 'text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124]'
+                      ? 'bg-[#FBE3C8] text-[#7A4A12]'
+                      : 'text-[#6E665C] hover:bg-[#EDE6D6] hover:text-[#28221B]'
                   }`}
                 >
                   <span>{tab.label}</span>
                   <span
                     className={`text-[11px] tabular-nums ${
-                      active ? 'text-[#1967D2]' : 'text-[#80868B]'
+                      active ? 'text-[#7A4A12]' : 'text-[#8A8172]'
                     }`}
                   >
                     {count}
@@ -332,26 +332,26 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
           {/* Search & Status Filter */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#80868B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#8A8172] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nomor dokumen, judul JSA / PTW, nama file, lokasi STA, atau penyusun..."
                 aria-label="Cari dokumen K3"
-                className="w-full bg-[#F8F9FA] border border-[#DADCE0] focus:bg-white focus:border-[#1A73E8] focus:ring-2 focus:ring-[#1A73E8]/20 rounded-full pl-10 pr-4 py-2 text-xs text-[#202124] placeholder:text-[#80868B] focus:outline-none transition"
+                className="w-full bg-[#F6F1E7] border border-[#DDD5C2] focus:bg-paper-2 focus:border-[#DF7A2E] focus:ring-2 focus:ring-[#DF7A2E]/20 rounded-md pl-10 pr-4 py-2 text-xs text-[#28221B] placeholder:text-[#8A8172] focus:outline-none transition"
               />
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <label htmlFor="k3doc-status-filter" className="text-xs text-[#5F6368] shrink-0">
+              <label htmlFor="k3doc-status-filter" className="text-xs text-[#6E665C] shrink-0">
                 Status:
               </label>
               <select
                 id="k3doc-status-filter"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as K3DocStatusFilter)}
-                className="bg-[#F8F9FA] border border-[#DADCE0] hover:border-[#BDC1C6] rounded-full px-3.5 py-2 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1A73E8]/20 focus:border-[#1A73E8] transition cursor-pointer"
+                className="bg-[#F6F1E7] border border-[#DDD5C2] hover:border-[#C9BFA9] rounded-md px-3.5 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/20 focus:border-[#DF7A2E] transition cursor-pointer"
               >
                 <option value="ALL">Semua Status</option>
                 <option value="ACTIVE">Aktif</option>
@@ -365,14 +365,14 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
         {/* Document Rows */}
         {filteredDocs.length === 0 ? (
           <div className="px-6 py-14 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#F1F3F4] text-[#5F6368] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-[10px] bg-[#EDE6D6] text-[#6E665C] flex items-center justify-center mx-auto">
               <FileText className="w-6 h-6" />
             </div>
             <div className="space-y-1 max-w-md mx-auto">
-              <h3 className="font-display text-sm font-semibold text-[#202124]">
+              <h3 className="font-display text-sm font-semibold text-[#28221B]">
                 Belum ada dokumen K3 yang sesuai filter
               </h3>
-              <p className="text-xs text-[#5F6368]">
+              <p className="text-xs text-[#6E665C]">
                 Ubah kata kunci pencarian, kategori, atau unggah dokumen JSA, Izin Kerja, maupun
                 Checklist K3 baru.
               </p>
@@ -381,7 +381,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
               <button
                 type="button"
                 onClick={onOpenAddModal}
-                className="inline-flex items-center gap-2 bg-[#1A73E8] hover:bg-[#1557B0] text-white px-4 py-2 rounded-full text-xs font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-2 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] px-4 py-2 rounded-md text-xs font-medium transition cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Tambah &amp; Upload Dokumen</span>
@@ -392,7 +392,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#F1F3F4] bg-[#F8F9FA] text-[11px] font-semibold text-[#5F6368]">
+                <tr className="border-b border-[#EDE6D6] bg-[#F6F1E7] text-[11px] font-semibold text-[#6E665C]">
                   <th className="py-3 px-5 whitespace-nowrap">Nomor &amp; Kategori</th>
                   <th className="py-3 px-4">Judul Dokumen &amp; Lampiran</th>
                   <th className="py-3 px-4 whitespace-nowrap">Masa Berlaku</th>
@@ -400,7 +400,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                   <th className="py-3 px-5 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F3F4] text-xs">
+              <tbody className="divide-y divide-[#EDE6D6] text-xs">
                 {filteredDocs.map(({ doc, validity }) => {
                   const catMeta = K3_DOC_CATEGORY_META[doc.category];
                   const isExpired = validity.effectiveStatus === 'EXPIRED';
@@ -415,23 +415,23 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                   const isUploadingThisRow = uploadingDocNumber === doc.docNumber;
 
                   const statusTone = isExpired
-                    ? 'text-[#D93025]'
+                    ? 'text-[#9E2B1E]'
                     : isReview || validity.isExpiringSoon
-                      ? 'text-[#E37400]'
-                      : 'text-[#1E8E3E]';
+                      ? 'text-[#B07A1A]'
+                      : 'text-[#2F7A4A]';
 
                   return (
                     <tr
                       key={doc.docNumber}
-                      className="hover:bg-[#F8F9FA]/80 transition-colors align-top"
+                      className="hover:bg-[#F6F1E7]/80 transition-colors align-top"
                     >
                       <td className="py-4 px-5 whitespace-nowrap">
-                        <div className="font-mono font-semibold text-[#202124] tabular-nums">
+                        <div className="font-mono font-semibold text-[#28221B] tabular-nums">
                           {doc.docNumber}
                         </div>
-                        <div className="text-[11px] text-[#5F6368] mt-1 flex items-center gap-1.5">
-                          <span className="font-medium text-[#1967D2]">{catMeta.shortLabel}</span>
-                          <span aria-hidden="true">·</span>
+                        <div className="text-[11px] text-[#6E665C] mt-1 flex items-center gap-1.5">
+                          <span className="font-medium text-[#7A4A12]">{catMeta.shortLabel}</span>
+                          <span aria-hidden="true">—</span>
                           <span>{doc.revision || 'Rev. 00'}</span>
                         </div>
                       </td>
@@ -440,13 +440,13 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenDetailModal(doc.docNumber)}
-                          className="text-left font-medium text-[#202124] hover:text-[#1967D2] transition cursor-pointer leading-snug"
+                          className="text-left font-medium text-[#28221B] hover:text-[#7A4A12] transition cursor-pointer leading-snug"
                         >
                           {doc.title}
                         </button>
-                        <div className="text-[11px] text-[#5F6368] mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <div className="text-[11px] text-[#6E665C] mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span>{doc.workLocation || shortZoneNames[doc.zone]}</span>
-                          <span aria-hidden="true">·</span>
+                          <span aria-hidden="true">—</span>
                           <span>Penyusun: {doc.preparedBy}</span>
                         </div>
                         {hasAttachment && attachmentMeta && (
@@ -454,7 +454,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenDetailModal(doc.docNumber)}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1967D2] hover:underline cursor-pointer max-w-full"
+                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#7A4A12] hover:underline cursor-pointer max-w-full"
                             >
                               <Paperclip className="w-3 h-3 shrink-0" />
                               <span
@@ -464,7 +464,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                               </span>
                               <span className="truncate max-w-[180px]">{doc.fileName}</span>
                               {attachmentSize && (
-                                <span className="text-[#80868B] font-normal tabular-nums shrink-0">
+                                <span className="text-[#8A8172] font-normal tabular-nums shrink-0">
                                   ({attachmentSize})
                                 </span>
                               )}
@@ -474,7 +474,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                       </td>
 
                       <td className="py-4 px-4 whitespace-nowrap tabular-nums">
-                        <div className="text-[#202124] font-medium">
+                        <div className="text-[#28221B] font-medium">
                           {doc.validUntil ? formatShortIdDate(doc.validUntil) : 'Berlaku Tetap'}
                         </div>
                         <div className={`text-[11px] mt-0.5 ${statusTone}`}>
@@ -493,7 +493,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                           )}
                           <span>{validity.statusLabel}</span>
                         </div>
-                        <div className="text-[11px] text-[#5F6368] mt-0.5 tabular-nums">
+                        <div className="text-[11px] text-[#6E665C] mt-0.5 tabular-nums">
                           {doc.keyControls.length} poin kontrol
                         </div>
                       </td>
@@ -505,7 +505,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                               href={doc.fileData}
                               download={doc.fileName || doc.docNumber}
                               title={`Unduh ${doc.fileName || doc.docNumber}`}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium text-[#3C4043] bg-white border border-[#DADCE0] hover:bg-[#F1F3F4] transition"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium text-[#453E36] bg-paper-2 border border-[#DDD5C2] hover:bg-[#EDE6D6] transition"
                             >
                               <Download className="w-3.5 h-3.5" />
                               <span className="hidden xl:inline">Unduh</span>
@@ -517,10 +517,10 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                                 disabled={Boolean(uploadingDocNumber)}
                                 onClick={() => handleTriggerQuickUpload(doc.docNumber)}
                                 title="Upload berkas PDF, Word, Excel, atau foto scan untuk dokumen ini"
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium text-[#3C4043] bg-white border border-[#DADCE0] hover:border-[#1A73E8] hover:text-[#1967D2] hover:bg-[#E8F0FE]/40 transition cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium text-[#453E36] bg-paper-2 border border-[#DDD5C2] hover:border-[#DF7A2E] hover:text-[#7A4A12] hover:bg-[#FBE3C8]/40 transition cursor-pointer disabled:opacity-50"
                               >
                                 {isUploadingThisRow ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1A73E8]" />
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#7A4A12]" />
                                 ) : (
                                   <Upload className="w-3.5 h-3.5" />
                                 )}
@@ -532,7 +532,7 @@ export const K3DocumentsSection: React.FC<K3DocumentsSectionProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenDetailModal(doc.docNumber)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#1967D2] bg-[#E8F0FE] hover:bg-[#D2E3FC] transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium text-[#7A4A12] bg-[#FBE3C8] hover:bg-[#FBE3C8] transition cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Lihat</span>
