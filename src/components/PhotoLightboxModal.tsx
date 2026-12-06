@@ -162,7 +162,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
           <div className="bg-paper rounded-xl p-4 border border-rule space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-rule">
               <div>
-                <span className="text-muted">Zona / STA:</span>
+                <span className="text-muted">Lokasi:</span>
                 <strong className="font-medium text-ink ml-1">{displayZone}</strong>
               </div>
               <div>
