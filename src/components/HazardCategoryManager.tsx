@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { SIGNAL_HAZARD_PALETTE } from '../lib/hazardCategories';
 import type { HazardCategory } from '../types/hse';
+import { ModalTransition } from './motion/modal-transition';
 
 interface HazardCategoryManagerProps {
   isOpen: boolean;
@@ -50,7 +51,6 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
     }
   }, [isOpen, categories]);
 
-  if (!isOpen) return null;
 
   const handleRename = (id: string, label: string) => {
     setDraft((prev) => prev.map((c) => (c.id === id ? { ...c, label } : c)));
@@ -113,16 +113,15 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
   };
 
   return (
-    <div
-      onClick={(e) => {
+    <ModalTransition
+      isOpen={isOpen}
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
+      panelClassName="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col"
+      labelledBy="hazard-manager-title"
+      onOverlayClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="hazard-manager-title"
     >
-      <div className="bg-paper-2 rounded-xl shadow-[var(--shadow-float)] border border-rule max-w-lg w-full overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-5 border-b border-paper-3 flex items-center justify-between shrink-0">
           <div>
             <h3
@@ -265,12 +264,11 @@ export const HazardCategoryManager: React.FC<HazardCategoryManagerProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent-hover text-white transition cursor-pointer"
+            className="px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent-hover text-white transition cursor-pointer active:scale-[0.98]"
           >
             Simpan Kategori
           </button>
         </div>
-      </div>
-    </div>
+    </ModalTransition>
   );
 };
