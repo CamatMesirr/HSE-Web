@@ -48,19 +48,19 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
   return (
     <section
       aria-label="Database Karyawan dan Sertifikasi K3 Proyek"
-      className="bg-paper-2 rounded-[14px] border border-[#DDD5C2] overflow-hidden"
+      className="bg-paper-2 rounded-xl border border-rule overflow-hidden"
     >
-      <div className="px-6 py-5 border-b border-[#EDE6D6] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="px-6 py-5 border-b border-paper-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="font-display text-base font-semibold text-[#28221B]">
+            <h2 className="text-base font-semibold text-ink">
               Database Karyawan, Dokumen &amp; Sertifikasi K3
             </h2>
-            <span className="text-xs font-medium text-[#7A4A12] tabular-nums">
+            <span className="text-xs font-medium text-accent-deep tabular-nums">
               — {filtered.length} Personel
             </span>
           </div>
-          <p className="text-xs text-[#6E665C] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Monitoring identitas personel, scan KTP/KK/KITAS, tanggungan keluarga &amp; lisensi
             K3/SIO
           </p>
@@ -69,14 +69,14 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Google-style Pill Search Bar */}
           <div className="relative">
-            <Search className="w-4 h-4 text-[#6E665C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama, NIK, jabatan, SIO..."
               aria-label="Cari karyawan"
-              className="bg-[#EDE6D6] focus:bg-paper-2 border border-transparent focus:border-[#DDD5C2] rounded-md pl-9 pr-4 py-2 text-xs text-[#28221B] placeholder:text-[#6E665C] focus:outline-none focus:shadow-[0_1px_4px_rgba(40,34,27,0.16)] transition w-56 sm:w-64"
+              className="bg-paper-3 focus:bg-paper-2 border border-transparent focus:border-rule rounded-md pl-9 pr-4 py-2 text-xs text-ink placeholder:text-muted focus:outline-none transition w-56 sm:w-64"
             />
           </div>
 
@@ -84,7 +84,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
             value={certFilter}
             onChange={(e) => setCertFilter(e.target.value as CertFilter)}
             aria-label="Filter Status Sertifikasi"
-            className="bg-[#EDE6D6] hover:bg-[#DDD5C2] border border-transparent rounded-md px-3.5 py-2 text-xs font-medium text-[#28221B] focus:outline-none focus:ring-2 focus:ring-[#DF7A2E]/25 transition cursor-pointer"
+            className="bg-paper-3 hover:bg-rule border border-transparent rounded-md px-3.5 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/25 transition cursor-pointer"
           >
             <option value="ALL">Semua Status Lisensi</option>
             <option value="ACTIVE">Sertifikasi Aktif</option>
@@ -95,7 +95,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
             <button
               type="button"
               onClick={onOpenAddModal}
-              className="inline-flex items-center gap-1.5 bg-[#DF7A2E] hover:bg-[#C96A1E] text-[#28221B] text-xs font-medium px-4 py-2 rounded-md transition duration-150 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-medium px-4 py-2 rounded-md transition duration-150 cursor-pointer whitespace-nowrap"
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               <span>Tambah Karyawan</span>
@@ -108,7 +108,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#EDE6D6] text-[11px] font-medium text-[#6E665C] bg-[#F6F1E7]">
+              <tr className="border-b border-paper-3 text-xs font-medium text-muted bg-paper">
                 <th className="py-3.5 pl-6 pr-3 whitespace-nowrap">Karyawan</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Pekerjaan &amp; Zona</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Dokumen Legal</th>
@@ -117,27 +117,27 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                 <th className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">Profil</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDE6D6] text-sm">
+            <tbody className="divide-y divide-paper-3 text-sm">
               {filtered.map((emp) => {
                 const hasExpiring = emp.certifications.some((c) => c.status === 'EXPIRING');
                 const primaryCert = emp.certifications[0];
                 const hasUploadedScans = Boolean(emp.docs.ktpFileData || emp.docs.kkFileData);
 
                 return (
-                  <tr key={emp.nrp} className="hover:bg-[#F6F1E7] transition-colors duration-150">
+                  <tr key={emp.nrp} className="hover:bg-paper transition-colors duration-150">
                     <td className="py-4 pl-6 pr-3 align-top whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <img
                           src={emp.photo}
                           alt={emp.fullName}
                           referrerPolicy="no-referrer"
-                          className="w-10 h-10 rounded-md object-cover border border-[#DDD5C2] shrink-0 bg-[#EDE6D6]"
+                          className="w-10 h-10 rounded-md object-cover border border-rule shrink-0 bg-paper-3"
                         />
                         <div className="min-w-0">
-                          <div className="text-xs sm:text-[13px] font-semibold text-[#28221B]">
+                          <div className="text-xs sm:text-[13px] font-semibold text-ink">
                             {emp.fullName}
                           </div>
-                          <div className="text-[11px] text-[#6E665C] mt-0.5 flex items-center gap-1.5">
+                          <div className="text-xs text-muted mt-0.5 flex items-center gap-1.5">
                             <span className="font-mono tabular-nums">{emp.nrp}</span>
                             <span aria-hidden="true">—</span>
                             <span>{emp.nationality}</span>
@@ -149,23 +149,23 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                     </td>
 
                     <td className="py-4 px-3 align-top whitespace-nowrap">
-                      <div className="text-xs font-medium text-[#28221B]">{emp.role}</div>
-                      <div className="text-[11px] text-[#6E665C] mt-0.5">{emp.department}</div>
-                      <div className="text-[11px] text-[#7A4A12] mt-0.5">
+                      <div className="text-xs font-medium text-ink">{emp.role}</div>
+                      <div className="text-xs text-muted mt-0.5">{emp.department}</div>
+                      <div className="text-xs text-accent-deep mt-0.5">
                         {shortZoneNames[emp.zone] || emp.zone}
                       </div>
                     </td>
 
                     <td className="py-4 px-3 align-top whitespace-nowrap">
-                      <div className="text-[11px] text-[#28221B] font-mono tabular-nums">
+                      <div className="text-xs text-ink font-mono tabular-nums">
                         NIK: {emp.docs.nik}
                       </div>
-                      <div className="text-[11px] text-[#6E665C] font-mono tabular-nums mt-0.5">
+                      <div className="text-xs text-muted font-mono tabular-nums mt-0.5">
                         KK: {emp.docs.kk}
                       </div>
-                      <div className="text-[11px] mt-1 flex items-center gap-2 text-[#6E665C]">
+                      <div className="text-xs mt-1 flex items-center gap-2 text-muted">
                         {emp.docs.kitasNo ? (
-                          <span className="text-[#B07A1A] font-medium">
+                          <span className="text-warn font-medium">
                             KITAS: {emp.docs.kitasNo}
                           </span>
                         ) : (
@@ -175,19 +175,19 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                           </span>
                         )}
                         {hasUploadedScans && (
-                          <span className="text-[#7A4A12] font-medium">— Scan tersimpan</span>
+                          <span className="text-accent-deep font-medium">— Scan tersimpan</span>
                         )}
                       </div>
                     </td>
 
                     <td className="py-4 px-3 align-top whitespace-nowrap">
-                      <div className="text-xs text-[#28221B]">{emp.maritalStatus}</div>
-                      <div className="text-[11px] text-[#6E665C] mt-0.5">
+                      <div className="text-xs text-ink">{emp.maritalStatus}</div>
+                      <div className="text-xs text-muted mt-0.5">
                         {emp.children.length > 0
                           ? `${emp.children.length} anak tanggungan`
                           : 'Tanpa tanggungan anak'}
                       </div>
-                      <div className="text-[11px] text-[#8A8172] mt-0.5">
+                      <div className="text-xs text-muted mt-0.5">
                         {emp.education.level} — {emp.education.year}
                       </div>
                     </td>
@@ -195,33 +195,33 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                     <td className="py-4 px-3 align-top">
                       {primaryCert ? (
                         <div>
-                          <div className="text-xs font-medium text-[#28221B] leading-snug">
+                          <div className="text-xs font-medium text-ink leading-snug">
                             {primaryCert.name}
                           </div>
-                          <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px]">
+                          <div className="mt-1 flex items-center gap-2 flex-wrap text-xs">
                             {hasExpiring ? (
-                              <span className="inline-flex items-center gap-1 font-medium text-[#B07A1A]">
+                              <span className="inline-flex items-center gap-1 font-medium text-warn">
                                 <AlertTriangle className="w-3 h-3 shrink-0" />
                                 <span>Segera Perpanjang</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 font-medium text-[#2F7A4A]">
+                              <span className="inline-flex items-center gap-1 font-medium text-green">
                                 <CheckCircle2 className="w-3 h-3 shrink-0" />
                                 <span>Aktif</span>
                               </span>
                             )}
-                            <span className="text-[#6E665C] tabular-nums">
+                            <span className="text-muted tabular-nums">
                               — s.d. {formatDateId(primaryCert.expiry)}
                             </span>
                             {emp.certifications.length > 1 && (
-                              <span className="text-[#6E665C]">
+                              <span className="text-muted">
                                 (+{emp.certifications.length - 1} lainnya)
                               </span>
                             )}
                           </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-[#8A8172]">Belum ada lisensi</span>
+                        <span className="text-xs text-muted">Belum ada lisensi</span>
                       )}
                     </td>
 
@@ -229,7 +229,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenDetailModal(emp.nrp)}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A4A12] hover:bg-[#FBE3C8] px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-deep hover:bg-accent-soft px-3.5 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap"
                       >
                         <FileText className="w-3.5 h-3.5 shrink-0" />
                         <span>Lihat Dossier</span>
@@ -246,7 +246,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                               onDelete(emp.nrp);
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9E2B1E] hover:bg-[#F7E4D9] px-3 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap ml-1"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-danger hover:bg-danger-soft px-3 py-1.5 rounded-md transition cursor-pointer whitespace-nowrap ml-1"
                           aria-label={`Hapus karyawan ${emp.fullName}`}
                         >
                           <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -262,8 +262,8 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
         </div>
       ) : (
         <div className="py-12 px-6 text-center">
-          <p className="text-sm font-medium text-[#28221B]">Data karyawan tidak ditemukan</p>
-          <p className="text-xs text-[#6E665C] mt-1">
+          <p className="text-sm font-medium text-ink">Data karyawan tidak ditemukan</p>
+          <p className="text-xs text-muted mt-1">
             Sesuaikan kata kunci pencarian atau daftarkan karyawan baru melalui portal.
           </p>
         </div>
